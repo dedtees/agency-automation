@@ -17,10 +17,11 @@ const asBuild = (d: any, i: number) => ({ id: `concept${i}xxxxxxxx`, name: d.nam
   sections: d.sections.map((s: any, position: number) => ({ ...s, position })) });
 
 describe("researched concepts", () => {
-  it("writes two different concepts from the profile, with no placeholder copy", async () => {
-    const drafts = await researchedGenerator.generate({ businessName: client.businessName, profile }, 3);
-    expect(drafts.map((d) => d.name)).toEqual(["Heritage", "Modern Counsel"]);
-    expect(drafts[0].sections.map((s) => s.kind)).not.toEqual(drafts[1].sections.map((s) => s.kind));
+  it("writes different concepts from the profile, house styles first, with no placeholder copy", async () => {
+    expect((await researchedGenerator.generate({ businessName: client.businessName, profile }, 3)).map((d) => d.name)).toEqual(["Civic", "Gallery", "Main Street"]);
+    const drafts = await researchedGenerator.generate({ businessName: client.businessName, profile }, 5);
+    expect(drafts.map((d) => d.name)).toEqual(["Civic", "Gallery", "Main Street", "Heritage", "Modern Counsel"]);
+    expect(new Set(drafts.map((d) => d.sections.map((s) => s.kind).join())).size).toBeGreaterThan(2);
     const all = JSON.stringify(drafts);
     expect(all).not.toMatch(/\[Replace|\[Customer quote|Service one/);
     expect(all).toContain("Land Use, Zoning & Environmental");
@@ -33,7 +34,7 @@ describe("researched concepts", () => {
 });
 
 describe("WordPress block theme", async () => {
-  const drafts = await researchedGenerator.generate({ businessName: client.businessName, profile }, 2);
+  const drafts = await researchedGenerator.generate({ businessName: client.businessName, profile }, 5);
   const themes = drafts.map((d, i) => renderTheme(asBuild(d, i) as any, { agencyName: "Test Agency" }));
 
   it("has the files WordPress needs", () => {
@@ -46,7 +47,7 @@ describe("WordPress block theme", async () => {
       expect(tj.version).toBe(3);
       expect(tj.settings.color.palette.map((c: any) => c.slug)).toEqual(expect.arrayContaining(["primary", "accent", "base"]));
     }
-    expect(themes.map((t) => t.slug)).toEqual(["savo-schalk-heritage", "savo-schalk-modern-counsel"]);
+    expect(themes.map((t) => t.slug)).toEqual(["savo-schalk-civic", "savo-schalk-gallery", "savo-schalk-main-street", "savo-schalk-heritage", "savo-schalk-modern-counsel"]);
   });
 
   it("front page references every section pattern, and block comments are balanced", () => {

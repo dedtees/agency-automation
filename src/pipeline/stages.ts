@@ -19,7 +19,7 @@ export type PipelineEventType =
 
 /** event -> allowed source stages -> target stage */
 export const TRANSITIONS: Record<PipelineEventType, { from: PipelineStage[] | "*"; to: PipelineStage }> = {
-  REQUEST_CONCEPTS:     { from: ["NEW", "CONCEPTS_IN_REVIEW"], to: "CONCEPTS_QUEUED" },
+  REQUEST_CONCEPTS:     { from: ["NEW", "CONCEPTS_IN_REVIEW", "READY_TO_INVITE"], to: "CONCEPTS_QUEUED" }, // until the invite is sent
   CONCEPTS_GENERATED:   { from: ["CONCEPTS_QUEUED"], to: "CONCEPTS_IN_REVIEW" },
   CONCEPTS_APPROVED:    { from: ["CONCEPTS_IN_REVIEW"], to: "READY_TO_INVITE" },
   INVITE_SENT:          { from: ["READY_TO_INVITE"], to: "INVITED" },

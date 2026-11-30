@@ -10,8 +10,11 @@ export async function generateConcepts(db: Db, clientId: string, generator?: str
   const builder = providers.templates();
   const drafts = await gen.generate(client, getConfig().conceptsPerClient);
 
-  // Regeneration replaces earlier drafts that were never approved.
-  await db.concept.updateMany({ where: { clientId, status: "DRAFT" }, data: { status: "ARCHIVED" } });
+  // Regeneration replaces earlier concepts. Approved ones are replaced too: this only
+  // runs before the invite goes out (see REQUEST_CONCEPTS), so the client hasn't seen them.
+  // An invite still waiting for approval would point at the old set, so it is withdrawn.
+  await db.concept.updateMany({ where: { clientId, status: { in: ["DRAFT", "APPROVED"] } }, data: { status: "ARCHIVED" } });
+  await db.outboundMessage.updateMany({ where: { clientId, kind: "PORTAL_INVITE", status: "PENDING_APPROVAL" }, data: { status: "REJECTED" } });
 
   for (const d of drafts) {
     const concept = await db.concept.create({

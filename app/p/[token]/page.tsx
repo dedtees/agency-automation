@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { db } from "@/core/db";
 import { themeSlug } from "@/integrations/templates/wp/theme";
 import { getConfig } from "@/core/config";
@@ -40,10 +42,17 @@ export default async function Portal({ params, searchParams }: { params: Promise
           </div>
           {findSiteDir(themeSlug({ name: c.name, client })) && (
             <div className="card" style={{ margin: "12px 0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              <div>
-                <strong>Your full website is ready to explore</strong>
-                <div className="muted" style={{ fontSize: 13 }}>Every page, with your attorneys, practice areas, results and a working contact form. Click around on your laptop or phone.</div>
-              </div>
+              {existsSync(join(findSiteDir(themeSlug({ name: c.name, client }))!, "contact")) ? (
+                <div>
+                  <strong>Your full website is ready to explore</strong>
+                  <div className="muted" style={{ fontSize: 13 }}>Every page, with your attorneys, practice areas, results and a working contact form. Click around on your laptop or phone.</div>
+                </div>
+              ) : (
+                <div>
+                  <strong>See your home page in this style</strong>
+                  <div className="muted" style={{ fontSize: 13 }}>The full home page with your attorneys, results and photos. Open it on your laptop or phone.</div>
+                </div>
+              )}
               <a className="btn primary" href={`/p/${token}/site/${c.id}/`} target="_blank" rel="noopener">Open the website</a>
             </div>
           )}
@@ -53,7 +62,7 @@ export default async function Portal({ params, searchParams }: { params: Promise
                 <img src={`/p/${token}/shot/${c.id}/desktop-fold`} alt={`${c.name} home page on a laptop`} style={{ width: "100%", borderRadius: 8, border: "1px solid var(--line)" }} />
               </a>
               <p className="muted" style={{ fontSize: 13, margin: "4px 0 0" }}>
-                The real WordPress design. Open the <a href={`/p/${token}/shot/${c.id}/desktop`} target="_blank">full page</a> or the <a href={`/p/${token}/shot/${c.id}/mobile`} target="_blank">phone version</a>, then rate each section below.
+                Open the <a href={`/p/${token}/shot/${c.id}/desktop`} target="_blank">full page</a> or the <a href={`/p/${token}/shot/${c.id}/mobile`} target="_blank">phone version</a>, then rate each section below.
               </p>
             </div>
           )}
