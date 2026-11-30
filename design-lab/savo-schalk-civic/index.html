@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Savo Schalk | Attorneys in Somerville, New Jersey</title>
+<style>
+@font-face{font-family:"Source Serif 4";src:url(fonts/source-serif-4.woff2) format("woff2");font-weight:200 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Source Serif 4";src:url(fonts/source-serif-4-italic.woff2) format("woff2");font-weight:200 900;font-style:italic;font-display:swap}
+@font-face{font-family:"Public Sans";src:url(fonts/public-sans.woff2) format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+
+/* ---- House style "Civic" tokens: these map 1:1 to theme.json ---- */
+:root{
+  --navy-950:#081627; --navy-900:#0C2340; --navy-800:#132F52; --navy-700:#1B3D66;
+  --brand:#0F4C8A;            /* the firm's own blue, from its current logo and banner */
+  --sky:#DCE5EF; --stone:#F1EFEA; --stone-2:#E6E2D9; --paper:#FFFFFF;
+  --ink:#121C28; --ink-2:#4A5563; --rule:#D5D9DF; --brick:#A8432C;
+  --serif:"Source Serif 4", Georgia, serif; --sans:"Public Sans", system-ui, sans-serif;
+  --step-6:clamp(44px,5.2vw,76px); --step-5:clamp(36px,3.6vw,52px); --step-4:clamp(28px,2.6vw,38px);
+  --step-3:24px; --step-2:20px; --step-1:17px; --step-0:15px; --step--1:13px;
+  --wrap:1240px; --gut:clamp(20px,3vw,40px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:var(--sans);font-size:var(--step-1);line-height:1.6;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 var(--gut)}
+.serif{font-family:var(--serif);font-optical-sizing:auto}
+.eyebrow{font-size:var(--step--1);font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.012em;line-height:1.08;font-optical-sizing:auto}
+.btn{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:var(--step-0);padding:15px 22px;border-radius:2px;transition:background .2s,color .2s}
+.btn-light{background:#fff;color:var(--navy-900)} .btn-light:hover{background:var(--sky)}
+.btn-brand{background:var(--brand);color:#fff} .btn-brand:hover{background:var(--navy-800)}
+.arrow{display:inline-block;width:14px;height:10px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath d='M0 5h12M8 1l4 4-4 4' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath d='M0 5h12M8 1l4 4-4 4' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* ---- Utility bar + header ---- */
+.util{background:var(--navy-950);color:#B9C6D6;font-size:var(--step--1)}
+.util .wrap{display:flex;justify-content:space-between;align-items:center;height:40px;gap:24px}
+.util nav{display:flex;gap:26px} .util a:hover{color:#fff}
+header.site{background:#fff;border-bottom:1px solid var(--rule);position:relative;z-index:5}
+header.site .wrap{display:flex;align-items:center;justify-content:space-between;height:92px;gap:32px}
+.lockup{display:flex;flex-direction:column;gap:5px}
+.lockup .mark{font-family:var(--serif);font-weight:600;font-size:25px;letter-spacing:.16em;line-height:1;color:var(--navy-900)}
+.lockup .names{font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--ink-2);border-top:1px solid var(--navy-900);padding-top:6px}
+.mainnav{display:flex;align-items:center;gap:34px;font-size:var(--step-0);font-weight:500}
+.mainnav a:not(.btn){position:relative;padding:6px 0}
+.mainnav a:not(.btn)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1.5px;background:var(--brand);transform:scaleX(0);transform-origin:left;transition:transform .25s}
+.mainnav a:not(.btn):hover::after{transform:scaleX(1)}
+.menu-btn{display:none}
+
+/* ---- Hero ---- */
+.hero{background:var(--navy-900);color:#fff;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(70% 90% at 78% 40%,#24507F 0%,rgba(36,80,127,0) 70%);pointer-events:none}
+.hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:40px;align-items:end;min-height:640px}
+.hero-copy{padding:96px 0 92px;align-self:center}
+.hero .eyebrow{color:#9FB7D1;display:flex;align-items:center;gap:14px}
+.hero .eyebrow::before{content:"";width:28px;height:1px;background:#9FB7D1}
+.hero h1{font-size:var(--step-6);margin:26px 0 26px;font-weight:500;letter-spacing:-.02em}
+.hero h1 em{font-style:italic;font-weight:400;color:#C9D8E8}
+.hero p.lede{font-size:var(--step-2);line-height:1.55;color:#D3DDE8;max-width:30em}
+.hero .ctas{display:flex;align-items:center;gap:28px;margin-top:40px;flex-wrap:wrap}
+.hero .phone{font-weight:600;border-bottom:1px solid rgba(255,255,255,.4);padding-bottom:3px}
+.hero .phone small{display:block;font-weight:400;font-size:var(--step--1);color:#9FB7D1;border:0}
+
+.partners{align-self:center;padding:72px 0}
+.partners .tag{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid rgba(255,255,255,.18);padding-bottom:14px;margin-bottom:22px;font-size:var(--step--1);color:#9FB7D1}
+.partners .tag b{font-family:var(--serif);font-weight:500;font-size:20px;color:#fff}
+.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.pgrid figure{display:block}
+.pgrid .ph{aspect-ratio:36/43;background:linear-gradient(180deg,#24507F 0%,#16365D 100%);overflow:hidden}
+.pgrid .ph img{width:100%;height:100%;object-fit:cover;-webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent);transition:transform .5s}
+.pgrid figure:hover img{transform:scale(1.04)}
+.pgrid figcaption{font-size:13px;line-height:1.35;color:#fff;margin-top:9px;font-weight:500}
+.pgrid figcaption span{display:block;color:#9FB7D1;font-weight:400;font-size:12px}
+.pgrid .more{display:flex;flex-direction:column;justify-content:flex-end;aspect-ratio:36/43;border:1px solid rgba(255,255,255,.28);padding:16px;font-family:var(--serif);font-size:19px;line-height:1.25;color:#fff;transition:background .2s}
+.pgrid .more:hover{background:rgba(255,255,255,.06)}
+.pgrid .more .arrow{margin-top:12px}
+
+/* ---- Record band ---- */
+.record{background:var(--stone)}
+.record .wrap{display:grid;grid-template-columns:repeat(4,1fr);border-left:1px solid var(--stone-2)}
+.record .item{padding:44px 32px 40px;border-right:1px solid var(--stone-2)}
+.record .num{font-family:var(--serif);font-size:44px;font-weight:500;line-height:1;color:var(--navy-900);letter-spacing:-.02em}
+.record .num-word{font-size:36px;line-height:1.22}
+.record .num sup{font-size:.5em;vertical-align:.7em;margin-left:2px}
+.record .what{margin-top:14px;font-size:var(--step-0);line-height:1.5;color:var(--ink)}
+.record .who{margin-top:10px;font-size:var(--step--1);color:var(--ink-2)}
+.fine{font-size:12px;color:var(--ink-2)}
+
+/* ---- Help: three doors ---- */
+.section{padding:120px 0}
+.head{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:40px;align-items:end;margin-bottom:56px}
+.head h2{font-size:var(--step-5);color:var(--navy-900)}
+.head p{color:var(--ink-2);max-width:34em;justify-self:end}
+.head .eyebrow{color:var(--brand);margin-bottom:18px}
+.doors{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.door{background:#fff;border:1px solid var(--rule);display:flex;flex-direction:column;transition:border-color .2s, transform .2s}
+.door:hover{border-color:var(--navy-700)}
+.door .ph{aspect-ratio:3/2;overflow:hidden;background:var(--navy-900)}
+.door .ph img{width:100%;height:100%;object-fit:cover;transition:transform .6s}
+.door:hover .ph img{transform:scale(1.03)}
+.door .body{padding:30px 30px 26px;display:flex;flex-direction:column;flex:1}
+.door h3{font-size:var(--step-3);color:var(--navy-900)}
+.door .for{font-size:var(--step-0);color:var(--ink-2);margin:8px 0 20px}
+.door ul{list-style:none;border-top:1px solid var(--rule);flex:1}
+.door li a{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--rule);font-size:var(--step-0)}
+.door li a:hover{color:var(--brand)}
+.door li a .arrow{opacity:.35}
+.door .all{margin-top:22px;font-weight:600;font-size:var(--step-0);color:var(--brand);display:inline-flex;gap:10px;align-items:center}
+
+/* ---- Feature: Supreme Court ---- */
+.feature{background:var(--navy-900);color:#fff;overflow:hidden}
+.feature .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:72px;align-items:stretch}
+.feature .portrait{position:relative;background:linear-gradient(180deg,#1E4672,#132F52);margin-top:72px;align-self:end}
+.feature .portrait img{width:100%;-webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent)}
+.feature .portrait .cap{position:absolute;left:24px;bottom:22px;font-size:var(--step--1);color:#C9D8E8}
+.feature .portrait .cap b{display:block;color:#fff;font-family:var(--serif);font-weight:600;font-size:20px}
+.feature .txt{padding:110px 0 100px}
+.feature .eyebrow{color:#9FB7D1}
+.feature h2{font-size:var(--step-5);margin:22px 0 28px;font-weight:500}
+.feature h2 i{font-weight:400}
+.feature p{color:#D3DDE8;font-size:var(--step-1);max-width:36em}
+.feature .facts{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:48px;margin:44px 0 40px;border-top:1px solid rgba(255,255,255,.18);padding-top:26px}
+.feature .facts dt{font-size:var(--step--1);color:#9FB7D1;letter-spacing:.04em}
+.feature .facts dd{font-family:var(--serif);font-size:20px;margin-top:4px}
+.textlink{font-weight:600;display:inline-flex;gap:10px;align-items:center;border-bottom:1px solid currentColor;padding-bottom:4px}
+
+/* ---- Attorneys ---- */
+.people{display:grid;grid-template-columns:repeat(5,1fr);gap:36px 24px}
+.person .tile{aspect-ratio:36/43;background:linear-gradient(180deg,#E9EEF4 0%,#D3DCE7 100%);overflow:hidden;position:relative}
+.person .tile img{width:100%;height:100%;object-fit:cover;-webkit-mask-image:linear-gradient(#000 82%,transparent 100%);mask-image:linear-gradient(#000 82%,transparent 100%);transition:transform .5s}
+.person:hover .tile img{transform:scale(1.035)}
+.person .mono{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--serif);font-size:44px;color:var(--navy-700);opacity:.55}
+.person b{display:block;font-family:var(--serif);font-weight:600;font-size:19px;color:var(--navy-900);margin-top:14px;line-height:1.25}
+.person span{font-size:var(--step--1);color:var(--ink-2)}
+.person em{display:block;font-style:normal;font-size:var(--step--1);color:var(--brand);margin-top:2px}
+
+/* ---- Words ---- */
+.words{background:var(--stone)}
+.words .grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:72px;align-items:start}
+.words blockquote{font-family:var(--serif);font-size:var(--step-4);line-height:1.3;color:var(--navy-900);font-weight:400;text-indent:-.42em}
+.words blockquote+cite,.quote2 cite{display:block;margin-top:26px;font-style:normal;font-size:var(--step-0);color:var(--ink-2)}
+.words cite b{color:var(--ink);font-weight:600}
+.quote2{border-left:2px solid var(--brand);padding-left:28px;margin-top:8px}
+.quote2 p{font-family:var(--serif);font-size:20px;line-height:1.45;color:var(--ink)}
+
+/* ---- Visit ---- */
+.visit{position:relative;color:#fff;background:var(--navy-900)}
+.visit .bg{position:absolute;inset:0;background:url(img/courthouse.jpg) center 40%/cover}
+.visit .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,22,39,.94) 0%,rgba(8,22,39,.82) 42%,rgba(8,22,39,.15) 75%)}
+.visit .wrap{position:relative;padding-top:120px;padding-bottom:120px}
+.visit h2{font-size:var(--step-5);font-weight:500;max-width:11em}
+.visit .cols{display:grid;grid-template-columns:repeat(3,minmax(0,220px));gap:40px;margin:44px 0 44px}
+.visit dt{font-size:var(--step--1);color:#9FB7D1;letter-spacing:.04em;margin-bottom:6px}
+.visit dd{font-size:var(--step-1);line-height:1.5}
+
+footer{background:var(--navy-950);color:#93A3B6;font-size:var(--step--1)}
+footer .wrap{display:flex;justify-content:space-between;gap:24px;padding-top:32px;padding-bottom:32px;flex-wrap:wrap}
+footer .lockup .mark{color:#fff;font-size:20px} footer .lockup .names{color:#93A3B6;border-color:#3A4D63}
+
+/* ---- Responsive ---- */
+@media (max-width:1080px){
+  .mainnav a:not(.btn){display:none}
+  .hero .wrap{grid-template-columns:1fr;min-height:0}
+  .hero-copy{padding:72px 0 8px}
+  .partners{padding:24px 0 72px}
+  .record .wrap{grid-template-columns:repeat(2,1fr)}
+  .record .item:nth-child(-n+2){border-bottom:1px solid var(--stone-2)}
+  .head{grid-template-columns:1fr} .head p{justify-self:start}
+  .doors{grid-template-columns:1fr 1fr}
+  .feature .wrap{grid-template-columns:1fr;gap:0}
+  .feature .txt{padding:80px 0 40px;order:-1}
+  .feature .portrait{max-width:440px;margin-top:0}
+  .people{grid-template-columns:repeat(3,1fr)}
+  .words .grid{grid-template-columns:1fr;gap:48px}
+}
+@media (max-width:640px){
+  .util nav a:not(:last-child){display:none}
+  .util .addr{display:none}
+  header.site .wrap{height:76px}
+  .lockup .mark{font-size:20px} .lockup .names{font-size:8.5px;letter-spacing:.08em}
+  .mainnav .btn{padding:11px 14px;font-size:13px}
+  .pgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px} .pgrid figcaption{font-size:11px} .pgrid figcaption span{display:none} .pgrid .more{font-size:13px;padding:8px}
+  .record .wrap{grid-template-columns:1fr;border-left:0}
+  .record .item{border-right:0!important}
+  .record .item{padding:28px 4px;border-bottom:1px solid var(--stone-2)}
+  .record .num,.record .num-word{font-size:34px}
+  .section{padding:80px 0}
+  .doors{grid-template-columns:1fr}
+  .people{grid-template-columns:1fr 1fr;gap:28px 16px}
+  .person b{font-size:17px}
+  .feature .facts{grid-template-columns:1fr 1fr;gap:20px 28px}
+  .visit .cols{grid-template-columns:1fr;gap:22px}
+  .visit .bg::after{background:linear-gradient(180deg,rgba(8,22,39,.88),rgba(8,22,39,.94))}
+}
+</style>
+</head>
+<body>
+
+<div class="util">
+  <div class="wrap">
+    <span class="addr">56 East Main Street, Suite 301 &middot; Somerville, New Jersey</span>
+    <nav><a href="#">Se habla español</a><a href="#">Make a payment</a><a href="tel:+19085260707">(908) 526-0707</a></nav>
+  </div>
+</div>
+
+<header class="site">
+  <div class="wrap">
+    <a class="lockup" href="#" aria-label="Savo Schalk, home">
+      <span class="mark">SAVO SCHALK</span>
+      <span class="names">Corsini &middot; Warner &middot; Gillespie &middot; O’Grodnick &amp; Fisher</span>
+    </a>
+    <nav class="mainnav">
+      <a href="#help">Practice areas</a>
+      <a href="#attorneys">Attorneys</a>
+      <a href="#record">Results</a>
+      <a href="#visit">About the firm</a>
+      <a class="btn btn-brand" href="#visit">Free consultation</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-copy">
+      <div class="eyebrow">Somerset County, New Jersey</div>
+      <h1>Serious results <em>in</em> serious cases.</h1>
+      <p class="lede">A full-service firm on East Main Street, representing businesses, municipalities and families across New Jersey, New York and Maine.</p>
+      <div class="ctas">
+        <a class="btn btn-light" href="#visit">Request a free consultation <i class="arrow"></i></a>
+        <a class="phone" href="tel:+19085260707">(908) 526-0707<small>Talk to an attorney today</small></a>
+      </div>
+    </div>
+    <div class="partners" aria-label="The firm's name partners">
+      <div class="tag"><b>The names on the door</b><span>Seven of fifteen attorneys</span></div>
+      <div class="pgrid">
+        <figure><div class="ph"><img src="people/william-b-savo.webp" alt=""></div><figcaption>William B. Savo<span>Of Counsel</span></figcaption></figure>
+        <figure><div class="ph"><img src="people/charles-z-schalk.webp" alt=""></div><figcaption>Charles Z. Schalk<span>Managing Partner</span></figcaption></figure>
+        <figure><div class="ph"><img src="people/christopher-corsini.webp" alt=""></div><figcaption>Christopher Corsini<span>Partner</span></figcaption></figure>
+        <figure><div class="ph"><img src="people/steven-k-warner.webp" alt=""></div><figcaption>Steven K. Warner<span>Partner</span></figcaption></figure>
+        <figure><div class="ph"><img src="people/ellen-m-gillespie.webp" alt=""></div><figcaption>Ellen M. Gillespie<span>Partner</span></figcaption></figure>
+        <figure><div class="ph"><img src="people/michael-p-ogrodnick.webp" alt=""></div><figcaption>Michael P. O’Grodnick<span>Partner</span></figcaption></figure>
+        <figure><div class="ph"><img src="people/alexander-g-fisher.webp" alt=""></div><figcaption>Alexander G. Fisher<span>Partner</span></figcaption></figure>
+        <a class="more" href="#attorneys">Meet all fifteen attorneys<i class="arrow"></i></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="record" id="record" aria-label="Selected results">
+  <div class="wrap">
+    <div class="item"><div class="num">$20M</div><div class="what">Church property in downtown Newark kept with its congregation after an eleven-day trial.</div><div class="who">Essex County Chancery, 2019</div></div>
+    <div class="item"><div class="num num-word">Unanimous</div><div class="what">New Jersey Supreme Court decision revising the <i>Sica</i> test for land use boards.</div><div class="who">Argued by Kelly M. Carey</div></div>
+    <div class="item"><div class="num">$2.025M</div><div class="what">The largest known student verdict in the United States, after a three-week jury trial.</div><div class="who">Lead counsel Charles Z. Schalk</div></div>
+    <div class="item"><div class="num">191</div><div class="what">Homes approved at Hillsborough Village Center on Route 206, 46 of them affordable.</div><div class="who">Michael P. O’Grodnick</div></div>
+  </div>
+</section>
+
+<section class="section" id="help">
+  <div class="wrap">
+    <div class="head">
+      <div><div class="eyebrow">How we can help</div><h2>Three kinds of clients, one firm.</h2></div>
+      <p>Most firms our size pick a lane. We have represented towns, the businesses that build in them and the families who live there for decades, and the same attorneys bring that experience to every side of the table.</p>
+    </div>
+    <div class="doors">
+      <article class="door">
+        <div class="ph"><img src="img/main-street.jpg" alt="East Main Street, Somerville"></div>
+        <div class="body">
+          <h3>Businesses</h3>
+          <p class="for">Owners, developers, lenders and employers.</p>
+          <ul>
+            <li><a href="#">Land use, zoning &amp; environmental <i class="arrow"></i></a></li>
+            <li><a href="#">Business &amp; corporate <i class="arrow"></i></a></li>
+            <li><a href="#">Commercial real estate <i class="arrow"></i></a></li>
+            <li><a href="#">Litigation &amp; shareholder disputes <i class="arrow"></i></a></li>
+            <li><a href="#">Banking, creditor rights &amp; workouts <i class="arrow"></i></a></li>
+          </ul>
+          <a class="all" href="#">All business services <i class="arrow"></i></a>
+        </div>
+      </article>
+      <article class="door">
+        <div class="ph"><img src="img/capitol.jpg" alt="New Jersey State House, Trenton"></div>
+        <div class="body">
+          <h3>Towns &amp; public bodies</h3>
+          <p class="for">Municipalities, boards, authorities and colleges.</p>
+          <ul>
+            <li><a href="#">Municipal &amp; government law <i class="arrow"></i></a></li>
+            <li><a href="#">Planning &amp; zoning board counsel <i class="arrow"></i></a></li>
+            <li><a href="#">Affordable housing compliance <i class="arrow"></i></a></li>
+            <li><a href="#">Government affairs &amp; election law <i class="arrow"></i></a></li>
+            <li><a href="#">Appeals <i class="arrow"></i></a></li>
+          </ul>
+          <a class="all" href="#">All government services <i class="arrow"></i></a>
+        </div>
+      </article>
+      <article class="door">
+        <div class="ph"><img src="img/family.jpg" alt="A family walking in a park"></div>
+        <div class="body">
+          <h3>Individuals &amp; families</h3>
+          <p class="for">People facing one of the biggest decisions of their lives.</p>
+          <ul>
+            <li><a href="#">Personal injury &amp; malpractice <i class="arrow"></i></a></li>
+            <li><a href="#">Employment rights <i class="arrow"></i></a></li>
+            <li><a href="#">Matrimonial &amp; family law <i class="arrow"></i></a></li>
+            <li><a href="#">Wills, trusts &amp; estates <i class="arrow"></i></a></li>
+            <li><a href="#">Criminal &amp; municipal court <i class="arrow"></i></a></li>
+          </ul>
+          <a class="all" href="#">All individual services <i class="arrow"></i></a>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="feature">
+  <div class="wrap">
+    <div class="portrait">
+      <img src="people/kelly-feature.webp" alt="Kelly M. Carey">
+      <div class="cap"><b>Kelly M. Carey</b>Of Counsel, land use &amp; municipal law</div>
+    </div>
+    <div class="txt">
+      <div class="eyebrow">Before the New Jersey Supreme Court</div>
+      <h2><i>Monarch Communities v.</i> Montville Zoning Board of Adjustment</h2>
+      <p>Representing the Montville board, Kelly Carey asked the Court to clarify a decades-old standard for “inherently beneficial” uses. In a unanimous opinion it revised the fourth prong of the <i>Sica</i> balancing test, changing how every land use board in the state weighs these applications.</p>
+      <dl class="facts">
+        <div><dt>Court</dt><dd>Supreme Court of N.J.</dd></div>
+        <div><dt>Decision</dt><dd>Unanimous</dd></div>
+        <div><dt>Client</dt><dd>Zoning board</dd></div>
+      </dl>
+      <a class="textlink" href="#">Read about the decision <i class="arrow"></i></a>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="attorneys">
+  <div class="wrap">
+    <div class="head">
+      <div><div class="eyebrow">Our attorneys</div><h2>Meet the attorneys.</h2></div>
+      <p>Every matter is handled from our office across from the Somerset County Courthouse, by attorneys who have practiced together for years.</p>
+    </div>
+    <div class="people">
+      <a class="person" href="#"><div class="tile"><img src="people/charles-z-schalk.webp" alt=""></div><b>Charles Z. Schalk</b><span>Managing Partner</span><em>Trials &amp; employment</em></a>
+      <a class="person" href="#"><div class="tile"><img src="people/christopher-corsini.webp" alt=""></div><b>Christopher Corsini</b><span>Partner</span><em>Litigation &amp; municipal law</em></a>
+      <a class="person" href="#"><div class="tile"><img src="people/steven-k-warner.webp" alt=""></div><b>Steven K. Warner</b><span>Partner</span><em>Land use &amp; zoning</em></a>
+      <a class="person" href="#"><div class="tile"><img src="people/ellen-m-gillespie.webp" alt=""></div><b>Ellen M. Gillespie</b><span>Partner</span><em>Business &amp; estates</em></a>
+      <a class="person" href="#"><div class="tile"><img src="people/michael-p-ogrodnick.webp" alt=""></div><b>Michael P. O’Grodnick</b><span>Partner</span><em>Land use &amp; litigation</em></a>
+      <a class="person" href="#"><div class="tile"><img src="people/alexander-g-fisher.webp" alt=""></div><b>Alexander G. Fisher</b><span>Partner</span><em>Litigation</em></a>
+      <a class="person" href="#"><div class="tile"><img src="people/matthew-r-flynn.webp" alt=""></div><b>Matthew R. Flynn</b><span>Partner</span><em>Municipal law</em></a>
+      <a class="person" href="#"><div class="tile"><img src="people/william-b-savo.webp" alt=""></div><b>William B. Savo</b><span>Of Counsel</span><em>Banking &amp; government</em></a>
+      <a class="person" href="#"><div class="tile"><img src="people/kelly-m-carey.webp" alt=""></div><b>Kelly M. Carey</b><span>Of Counsel</span><em>Land use &amp; appeals</em></a>
+      <a class="person" href="#"><div class="tile"><img src="people/edward-a-halpern.webp" alt=""></div><b>Edward A. Halpern</b><span>Of Counsel</span><em>Litigation</em></a>
+      <a class="person" href="#"><div class="tile"><img src="people/john-f-bracaglia-jr.webp" alt=""></div><b>John F. Bracaglia, Jr.</b><span>Of Counsel</span><em>Business &amp; real estate</em></a>
+      <a class="person" href="#"><div class="tile"><span class="mono">PL</span></div><b>Peter U. Lanfrit</b><span>Of Counsel</span><em>Commercial real estate</em></a>
+      <a class="person" href="#"><div class="tile"><img src="people/john-j-deluca-jr.webp" alt=""></div><b>John J. DeLuca, Jr.</b><span>Senior Associate</span><em>Municipal law</em></a>
+      <a class="person" href="#"><div class="tile"><img src="people/christopher-j-sobieski.webp" alt=""></div><b>Christopher J. Sobieski</b><span>Associate</span><em>Litigation</em></a>
+      <a class="person" href="#"><div class="tile"><span class="mono">EA</span></div><b>Evan H. Alter</b><span>Associate</span><em>Litigation</em></a>
+    </div>
+  </div>
+</section>
+
+<section class="section words">
+  <div class="wrap grid">
+    <div>
+      <div class="eyebrow" style="color:var(--brand);margin-bottom:28px">In our clients’ words</div>
+      <blockquote>“Mr. Schalk was able to recognize the injustice done to my son and took on our case where so many other law firms rejected us.”</blockquote>
+      <cite><b>Stephen V.</b>, whose son’s case became the largest known student verdict in the country</cite>
+    </div>
+    <div class="quote2">
+      <p>“Attorney O’Grodnick has tried over 450 landlord-tenant evictions and over 100 civil litigation matters for my company, and he has won nearly every single case.”</p>
+      <cite><b>Babette</b>, a client of the firm for over 35 years</cite>
+    </div>
+  </div>
+</section>
+
+<section class="visit" id="visit">
+  <div class="bg" role="img" aria-label="Somerset County Courthouse"></div>
+  <div class="wrap">
+    <div class="eyebrow" style="color:#9FB7D1">Visit the office</div>
+    <h2 style="margin-top:20px">Across East Main Street from the courthouse.</h2>
+    <dl class="cols">
+      <div><dt>Address</dt><dd>56 East Main Street, Suite 301<br>Somerville, NJ 08876</dd></div>
+      <div><dt>Call</dt><dd>(908) 526-0707<br>Fax (908) 725-8483</dd></div>
+      <div><dt>Languages</dt><dd>English<br>Se habla español</dd></div>
+    </dl>
+    <a class="btn btn-light" href="#">Request a free consultation <i class="arrow"></i></a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span class="lockup"><span class="mark">SAVO SCHALK</span><span class="names">Corsini &middot; Warner &middot; Gillespie &middot; O’Grodnick &amp; Fisher</span></span>
+    <span style="max-width:40em">Attorney advertising. Prior results do not guarantee a similar outcome. Photography: Wikimedia Commons contributors, CC BY-SA.</span>
+  </div>
+</footer>
+</body>
+</html>
