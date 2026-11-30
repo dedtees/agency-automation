@@ -30,7 +30,7 @@ export async function runCaseStudy(db: Db, dir: string, opts: { live?: boolean; 
   await setClientProfile(db, client.id, JSON.parse(readFileSync(join(dir, "profile.json"), "utf8")), "research");
 
   const stage = async () => (await db.client.findUniqueOrThrow({ where: { id: client.id } })).stage;
-  if (["NEW", "CONCEPTS_IN_REVIEW"].includes(await stage())) {
+  if (["NEW", "CONCEPTS_IN_REVIEW", "READY_TO_INVITE"].includes(await stage())) {
     await requestConcepts(db, client.id, actor, "researched");
     await runDueJobs(db);
   }

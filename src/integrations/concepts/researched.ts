@@ -94,7 +94,61 @@ function modern(p: ClientProfile): ConceptDraft {
   };
 }
 
-const DIRECTIONS = [heritage, modern];
+// The three house styles from design-lab/ (Civic, Gallery, Main Street). Each
+// is a hand-designed homepage under previews/sites/<client>-<style>/ built from
+// the same researched content; the sections below are what the client rates.
+function houseStyle(p: ClientProfile, h: { hero: string; services: string; results: string; team: string; quotes: string; contact: string }, order: SectionDraft["kind"][]): SectionDraft[] {
+  const c = common(p);
+  const all: Record<string, SectionDraft> = {
+    HERO: { kind: "HERO", title: "Hero", content: {
+      eyebrow: `${p.address.city}, ${p.address.state}`, headline: h.hero, subhead: p.summary,
+      primaryCta: { label: `Free consultation: ${p.phone}`, href: tel(p.phone) },
+    } },
+    SERVICES: { kind: "SERVICES", title: "Practice areas", content: {
+      heading: h.services, intro: `${c.practiceCount} practice groups, one firm.`,
+      groups: p.serviceGroups.map((g) => ({ audience: g.audience, items: g.groups.map((x) => ({ name: x.name, blurb: x.blurb })) })),
+    } },
+    RESULTS: { kind: "RESULTS", title: "Results", content: { heading: h.results, items: p.results.slice(0, 5), disclaimer: "Prior results do not guarantee a similar outcome." } },
+    TEAM: { kind: "TEAM", title: "Attorneys", content: { heading: h.team, members: p.team.map((m) => ({ ...m, initials: initials(m.name) })) } },
+    TESTIMONIALS: { kind: "TESTIMONIALS", title: "Client testimonials", content: { heading: h.quotes, quotes: p.testimonials } },
+    CONTACT: { kind: "CONTACT", title: "Contact", content: { ...c.contact, heading: h.contact } },
+    FOOTER: { kind: "FOOTER", title: "Footer", content: c.footer },
+  };
+  return order.map((k) => all[k]);
+}
+
+function civic(p: ClientProfile): ConceptDraft {
+  return {
+    name: "Civic", templateKey: "law-civic",
+    styleDirection: "Institutional and trustworthy: the firm's own navy and blue with stone, Source Serif headlines, and the seven name partners in the first screen.",
+    palette: { primary: "#0C2340", secondary: "#0F4C8A", accent: "#0F4C8A", background: "#F4F1EA", text: "#14202E" },
+    sections: houseStyle(p, { hero: p.tagline ?? p.shortName, services: "Who we work for.", results: "Recent results", team: "Meet the attorneys.", quotes: "What clients say", contact: "Across East Main Street from the courthouse." },
+      ["HERO", "RESULTS", "SERVICES", "TEAM", "TESTIMONIALS", "CONTACT", "FOOTER"]),
+  };
+}
+
+function gallery(p: ClientProfile): ConceptDraft {
+  return {
+    name: "Gallery", templateKey: "law-gallery",
+    styleDirection: "Premium and quiet: near-black and bone, large Caslon type over black-and-white photography of the courthouse. Reads like a top litigation boutique.",
+    palette: { primary: "#0F1113", secondary: "#1A1D20", accent: "#B8B2A6", background: "#E9E5DD", text: "#0F1113" },
+    sections: houseStyle(p, { hero: p.tagline ?? p.shortName, services: "Where we practice.", results: "On the record.", team: "The names on the door.", quotes: "In a client's words", contact: "Tell us what is at stake." },
+      ["HERO", "SERVICES", "RESULTS", "TEAM", "TESTIMONIALS", "CONTACT", "FOOTER"]),
+  };
+}
+
+function mainStreet(p: ClientProfile): ConceptDraft {
+  return {
+    name: "Main Street", templateKey: "law-main-street",
+    styleDirection: "Local and approachable: brick, forest green and sand over a warm photo of East Main Street, with a \"What do you need help with?\" panel up front. Built for people looking for help today.",
+    palette: { primary: "#1E3A2F", secondary: "#A23E27", accent: "#A23E27", background: "#F2EDE5", text: "#1C2420" },
+    sections: houseStyle(p, { hero: "Your lawyers on East Main Street.", services: "Help for the moments that matter most.", results: "Results", team: "Meet the people who will help you.", quotes: "What our clients say.", contact: "Right across from the courthouse." },
+      ["HERO", "SERVICES", "RESULTS", "TESTIMONIALS", "TEAM", "CONTACT", "FOOTER"]),
+  };
+}
+
+/** House styles first: with the default of three concepts per client, those are what clients see. */
+const DIRECTIONS = [civic, gallery, mainStreet, heritage, modern];
 
 export const researchedGenerator: ConceptGenerator = {
   id: "researched",

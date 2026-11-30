@@ -28,9 +28,9 @@ describe("research → concepts → WordPress packages", () => {
     await requestConcepts(db, c.id);
     await runDueJobs(db);
     const concepts = await db.concept.findMany({ where: { clientId: c.id }, orderBy: { createdAt: "asc" } });
-    expect(concepts.map((x) => [x.name, x.generator])).toEqual([["Heritage", "researched"], ["Modern Counsel", "researched"]]);
+    expect(concepts.map((x) => [x.name, x.generator])).toEqual([["Civic", "researched"], ["Gallery", "researched"]]);
     for (const x of concepts) expect(existsSync(join(storage, x.packagePath!))).toBe(true);
-    expect(existsSync(join(storage, "themes/savo-schalk-heritage/theme.json"))).toBe(true);
+    expect(existsSync(join(storage, "themes/savo-schalk-civic/theme.json"))).toBe(true);
 
     await approveConcepts(db, c.id);
     const msg = await db.outboundMessage.findFirstOrThrow({ where: { clientId: c.id } });

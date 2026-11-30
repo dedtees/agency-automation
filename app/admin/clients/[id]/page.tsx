@@ -33,7 +33,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       <p className="muted">{[client.contactName, client.email, client.phone, client.industry, [client.city, client.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p>
 
       <div className="card" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {["NEW", "CONCEPTS_IN_REVIEW"].includes(client.stage) && (
+        {["NEW", "CONCEPTS_IN_REVIEW", "READY_TO_INVITE"].includes(client.stage) && (
           <form action={requestConceptsAction.bind(null, id)}><button className="primary">{client.stage === "NEW" ? "Generate concepts" : "Regenerate concepts"}</button></form>
         )}
         {client.concepts.some((c) => c.status === "APPROVED") && (

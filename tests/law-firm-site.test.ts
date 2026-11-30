@@ -49,6 +49,7 @@ describe("portal site route", () => {
   beforeEach(async () => {
     await resetDb();
     vi.stubEnv("TEMPLATE_PROVIDER", "fake");
+    vi.stubEnv("CONCEPTS_PER_CLIENT", "5"); // Heritage and Modern Counsel come after the three house styles
   });
 
   it("serves the approved concept's pages and assets, nothing else", async () => {
