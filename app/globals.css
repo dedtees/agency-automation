@@ -21,3 +21,7 @@ pre { white-space: pre-wrap; font-size:13px; background:#fafafa; padding:8px; bo
 .section-preview { border-radius:8px; padding:20px; margin:8px 0; }
 .stars button { border:none; background:none; font-size:20px; padding:0 2px; color:#c8c8d0; }
 .stars button.on { color:#f5a524; }
+.form-row { display:flex; gap:8px; flex-wrap:wrap; align-items:end; }
+.form-row > label { display:grid; gap:4px; font-size:13px; color:var(--muted); }
+.form-row > button { flex: 0 0 auto; }
+button:disabled { opacity:.5; cursor:not-allowed; }

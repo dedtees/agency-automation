@@ -19,7 +19,7 @@ export const PIPELINE_STAGES = [
 ] as const;
 export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 
-export const INTAKE_SOURCES = ["manual", "quickbooks_csv", "quickbooks_api", "discord_sheet"] as const;
+export const INTAKE_SOURCES = ["manual", "quickbooks_csv", "quickbooks_api", "discord_sheet", "google_places"] as const;
 export type IntakeSourceId = (typeof INTAKE_SOURCES)[number];
 
 export const SECTION_KINDS = [
@@ -44,6 +44,10 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const DEPLOYMENT_STATUSES = ["PROVISIONING", "LIVE", "FAILED", "SUSPENDED"] as const;
 export type DeploymentStatus = (typeof DEPLOYMENT_STATUSES)[number];
+
+/** NEW: found, waiting for Eric. APPROVED: turned into a client. REJECTED: not a fit. EXPIRED: Google's details dropped after 30 days unreviewed. */
+export const LEAD_STATUSES = ["NEW", "APPROVED", "REJECTED", "EXPIRED"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
 export const JOB_STATUSES = ["QUEUED", "RUNNING", "DONE", "FAILED"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];

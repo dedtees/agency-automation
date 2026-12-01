@@ -67,6 +67,7 @@ Every stage change is checked against `src/pipeline/stages.ts` and logged as a `
 | Manual | Ready | Admin form, or `npm run import -- manual clients.json` |
 | Discord spreadsheet | Ready | CSV or XLSX. Headers matched loosely (Business, Email, Phone, Niche, City…). Override: `--map businessName="Server Name"` |
 | QuickBooks export | Ready | QuickBooks Online → Reports → Customer Contact List → Export |
+| Google Places leads | Ready (needs `GOOGLE_PLACES_API_KEY`) | Admin › Leads: search "plumber" in "Somerville, NJ" for businesses with no website (or only a Facebook/Instagram/Yelp page), ranked by reviews, rating, phone and hours. Approve one and it becomes a client with a first-draft profile from the listing, and the three house styles are built for your review. Weekly repeat optional. Unapproved leads' details are dropped after 30 days (Google's terms); reviews and photos are never copied |
 | QuickBooks API | Stub | Needs an Intuit developer app + OAuth refresh token (`QUICKBOOKS_*`) |
 
 ## Providers: what's real vs. stubbed

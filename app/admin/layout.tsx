@@ -17,6 +17,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       <nav className="top">
         <strong>Agency</strong>
         <Link href="/admin">Clients</Link>
+        <Link href="/admin/leads">Leads</Link>
         <Link href="/admin/outbox">Outbox</Link>
       </nav>
       <main>{children}</main>

@@ -44,8 +44,8 @@ export const ClientProfileSchema = z.object({
   brand: z.object({ logo: z.string().optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() }).optional(),
   /** Their own photos (office, building, town, work), best first. Absolute URLs or repo-relative paths. */
   photos: z.array(z.object({ src: z.string(), alt: z.string().default(""), width: z.number().optional(), height: z.number().optional() })).default([]),
-  /** Where this profile came from: written by hand, or read off their site by the engine. */
-  source: z.object({ kind: z.enum(["manual", "crawl", "crawl+claude", "archive", "upload"]), url: z.string().optional(), pages: z.array(z.string()).default([]), at: z.string().optional(), v: z.number().optional() }).optional(),
+  /** Where this profile came from: written by hand, read off their site by the engine, or (no website) drafted from their Google listing. */
+  source: z.object({ kind: z.enum(["manual", "crawl", "crawl+claude", "archive", "upload", "google"]), url: z.string().optional(), pages: z.array(z.string()).default([]), at: z.string().optional(), v: z.number().optional() }).optional(),
   /** Opening hours, one line per day ("Monday: 9:00 AM – 5:00 PM"). */
   hours: z.array(z.string()).default([]),
   /**

@@ -55,6 +55,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         const last = client.events.find((e) => ["SITE_RESEARCHED", "RESEARCH_BLOCKED", "RESEARCH_FAILED"].includes(e.type));
         const d: any = last?.data ?? {};
         const manual = p && (!p.source || p.source.kind === "manual");
+        const fromListing = p?.source?.kind === "google";
         return (
           <div className="card">
             <h3>What we know from their site</h3>
@@ -76,7 +77,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                       </ul>
                     ) : null;
                   })()}
-                  <p className="muted" style={{ fontSize: 13 }}>Read from {p.source?.pages.length ?? 0} pages{p.source?.at ? ` on ${p.source.at.slice(0, 10)}` : ""}. Generate concepts to see Civic, Gallery and Main Street filled with it.</p>
+                  {fromListing ? <p className="muted" style={{ fontSize: 13 }}>They have no website, so this first draft comes from their Google listing{p.source?.url ? <> (<a href={p.source.url} target="_blank" rel="noreferrer">open it</a>)</> : null}. Generate concepts to see the three house styles filled with it; once they have a site or send their details, save the website above to replace it.</p> : <p className="muted" style={{ fontSize: 13 }}>Read from {p.source?.pages.length ?? 0} pages{p.source?.at ? ` on ${p.source.at.slice(0, 10)}` : ""}. Generate concepts to see Civic, Gallery and Main Street filled with it.</p>}
                 </>
               ) : <p className="muted">Nothing yet. Save their website above and it's read automatically.</p>}
             {last?.type === "RESEARCH_BLOCKED" && (
