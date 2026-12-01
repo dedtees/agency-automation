@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "scripts": {
     "dev": "next dev",
-    "build": "node scripts/prisma.mjs generate && node scripts/prisma.mjs migrate && next build",
+    "build": "node scripts/prisma.mjs generate && node scripts/prisma.mjs migrate && next build && tsx scripts/refresh-case-studies.ts",
     "start": "next start",
     "worker": "tsx scripts/worker.ts",
     "import": "tsx scripts/import.ts",
@@ -14,7 +14,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "postinstall": "node scripts/prisma.mjs generate",
-    "db:migrate": "prisma migrate deploy"
+    "db:migrate": "prisma migrate deploy",
+    "case-study:refresh": "tsx scripts/refresh-case-studies.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
