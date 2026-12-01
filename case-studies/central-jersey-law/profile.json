@@ -91,6 +91,7 @@
     { "label": "Facebook", "href": "http://www.facebook.com/pages/Mauro-Savo-Camerino-Grant-Schalk/153389194727894" }
   ],
   "disclaimer": "Attorney advertising. Prior results do not guarantee a similar outcome. Contacting us through this site does not create an attorney-client relationship; please don't send confidential information until we have agreed to represent you.",
+  "voice": {"offer": "Free consultation", "offerCta": "Get Free Consultation", "offerLine": "Get a free consultation", "offerNote": "Contact us today! We are here for you.", "headline": "New Jersey Business and Individual Services Attorneys"},
   "toConfirm": [
     "Attorney count: the About page says 18 lawyers, the Attorneys page lists 15.",
     "Exact firm name: the site uses three variants (with and without Corsini and Warner) and the schema.org data lists an old street address (77 N Bridge St).",

@@ -58,19 +58,29 @@ export function portalUrlFrom(body: string) {
 /**
  * Brings an already-loaded case study up to date after the concept directions
  * change in code (run on every deploy by scripts/refresh-case-studies.ts).
- * Regenerates only when the client's current concepts differ from what the
- * generator now produces, keeps it approved if it was, and never touches a
+ * Regenerates only when the client's current concepts (names or section copy)
+ * differ from what the generator now produces, keeps it approved if it was, and never touches a
  * client that has paid. Nothing is sent: a fresh invite is only drafted.
  */
 export async function refreshCaseStudy(db: Db, slug: string) {
   const records = JSON.parse(readFileSync(join(caseStudyDir(slug), "client.json"), "utf8"));
   const client = await db.client.findFirst({ where: { website: records[0].website }, orderBy: { createdAt: "desc" } });
   if (!client) return { slug, status: "not-loaded" as const };
-  const expected = (await providers.concepts("researched").generate(client as any, getConfig().conceptsPerClient)).map((d) => d.name);
-  const active = await db.concept.findMany({ where: { clientId: client.id, status: { in: ["DRAFT", "APPROVED"] } }, orderBy: { createdAt: "asc" } });
+  const locked = ["PAID", "FULFILLING", "DELIVERED", "LOST"].includes(client.stage);
+  // Copy edits in profile.json (wording, lead offer) count as changes too.
+  if (!locked) await setClientProfile(db, client.id, JSON.parse(readFileSync(join(caseStudyDir(slug), "profile.json"), "utf8")), "deploy");
+  const fresh = await db.client.findUniqueOrThrow({ where: { id: client.id } });
+  const drafts = await providers.concepts("researched").generate(fresh as any, getConfig().conceptsPerClient);
+  const active = await db.concept.findMany({
+    where: { clientId: client.id, status: { in: ["DRAFT", "APPROVED"] } },
+    include: { sections: { orderBy: { position: "asc" } } },
+    orderBy: { createdAt: "asc" },
+  });
   const current = active.map((c) => c.name);
-  if (current.join("|") === expected.join("|")) return { slug, status: "current" as const, concepts: current };
-  if (["PAID", "FULFILLING", "DELIVERED", "LOST"].includes(client.stage)) return { slug, status: "locked" as const, stage: client.stage, concepts: current };
+  const sig = (cs: { name: string; sections: { kind: string; title: string; content?: unknown }[] }[]) =>
+    stable(cs.map((c) => [c.name, c.sections.map((s) => [s.kind, s.title, s.content ?? null])]));
+  if (sig(active) === sig(drafts as any)) return { slug, status: "current" as const, concepts: current };
+  if (locked) return { slug, status: "locked" as const, stage: client.stage, concepts: current };
 
   const wasApproved = active.some((c) => c.status === "APPROVED");
   await transition(db, client.id, "CASE_STUDY_RESET", { actor: "deploy", allowNoop: true });
@@ -83,4 +93,12 @@ export async function refreshCaseStudy(db: Db, slug: string) {
   if (wasApproved && after.stage === "CONCEPTS_IN_REVIEW") await approveConcepts(db, client.id, "deploy");
   const now = await db.concept.findMany({ where: { clientId: client.id, status: { in: ["DRAFT", "APPROVED"] } }, orderBy: { createdAt: "asc" } });
   return { slug, status: "refreshed" as const, from: current, concepts: now.map((c) => `${c.name} (${c.status.toLowerCase()})`) };
+}
+
+/** JSON with sorted keys and undefined dropped, so stored jsonb compares equal to fresh drafts. */
+function stable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map((x) => stable(x ?? null)).join(",")}]`;
+  if (v && typeof v === "object")
+    return `{${Object.keys(v).sort().filter((k) => (v as any)[k] !== undefined).map((k) => `${JSON.stringify(k)}:${stable((v as any)[k])}`).join(",")}}`;
+  return JSON.stringify(v ?? null);
 }

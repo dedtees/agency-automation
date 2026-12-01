@@ -29,6 +29,11 @@ export async function auditClientSite(db: Db, clientId: string, snapshot?: SiteS
 
 export async function setClientProfile(db: Db, clientId: string, profile: unknown, actor = "owner") {
   const parsed = ClientProfileSchema.parse(profile);
+  // Carry the client's lead offer and headline over from their current site,
+  // wherever research didn't already write them down.
+  const audit = await db.siteAudit.findFirst({ where: { clientId }, orderBy: { createdAt: "desc" } });
+  const found = (audit?.report as AuditReport | undefined)?.voice;
+  if (found) parsed.voice = { ...found, ...parsed.voice };
   await db.client.update({ where: { id: clientId }, data: { profile: parsed as any } });
   await logEvent(db, clientId, "PROFILE_UPDATED", { services: parsed.serviceGroups.reduce((n, g) => n + g.groups.length, 0), team: parsed.team.length }, actor);
 }
