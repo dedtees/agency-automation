@@ -2,7 +2,8 @@
 // (about, team, services, reviews, results, contact) for extractProfile.
 // Sites behind a bot check (Cloudflare "Verify you are human") can't be read
 // this way; that comes back as SiteBlockedError so the owner can upload saved
-// pages instead. We never try to get past such a check.
+// pages instead. We never try to get past such a check. The crawler names
+// itself, honours robots.txt and reads one page at a time with a short pause.
 import { parse } from "node-html-parser";
 import type { Page } from "./extract";
 
@@ -11,7 +12,9 @@ export class SiteBlockedError extends Error {
 }
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
-const UA = "Mozilla/5.0 (compatible; AgencySiteResearch/1.0)";
+export const RESEARCH_UA = "Mozilla/5.0 (compatible; AgencySiteResearch/1.0; reads public pages for a website redesign)";
+const UA = RESEARCH_UA;
+const PAUSE_MS = process.env.NODE_ENV === "test" ? 0 : 400;
 const WORTH = /about|firm|who-we-are|our-story|attorney|lawyer|team|people|staff|professionals|practice|service|areas|testimonial|review|result|verdict|settlement|contact|location|office/i;
 const SKIP = /\.(pdf|jpe?g|png|gif|webp|svg|zip|docx?)(\?|$)|\/(wp-admin|wp-login|feed|tag|category|author|page\/\d+|cart|checkout|login)\b|#|mailto:|tel:/i;
 
@@ -52,12 +55,34 @@ export function pickLinks(homeUrl: string, html: string, max = 11) {
   }).slice(0, max);
 }
 
-export async function crawlSite(url: string, f: FetchLike = fetch): Promise<Page[]> {
+/** Paths robots.txt closes to every crawler or to ours. Only Disallow lines are honoured, longest-prefix style. */
+export function robotsDisallows(txt: string) {
+  const out: string[] = [];
+  let applies = false, inAgents = false;
+  for (const raw of txt.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, "").trim();
+    const m = line.match(/^([\w-]+)\s*:\s*(.*)$/);
+    if (!m) continue;
+    const [k, v] = [m[1].toLowerCase(), m[2].trim()];
+    if (k === "user-agent") { if (!inAgents) applies = false; inAgents = true; if (v === "*" || /agencysiteresearch/i.test(v)) applies = true; continue; }
+    inAgents = false;
+    if (k === "disallow" && applies && v) out.push(v);
+  }
+  return out;
+}
+const allowed = (path: string, rules: string[]) => !rules.some((r) => path.startsWith(r.replace(/\*.*$/, "")));
+
+export async function crawlSite(url: string, f: FetchLike = fetch, pauseMs = PAUSE_MS): Promise<Page[]> {
+  const robots = await get(f, new URL("/robots.txt", url).href).catch(() => null);
+  const rules = robots && robots.status < 400 && !isChallenge(robots.status, robots.body) && /disallow|user-agent/i.test(robots.body) ? robotsDisallows(robots.body) : [];
+  if (!allowed(new URL(url).pathname || "/", rules)) throw new SiteBlockedError(url, "robots.txt asks crawlers to stay out");
   const home = await get(f, url).catch((e) => { throw new Error(`Could not reach ${url}: ${e?.message ?? e}`); });
   if (isChallenge(home.status, home.body)) throw new SiteBlockedError(url, "a bot check");
   if (home.status >= 400) throw new Error(`${url} answered ${home.status}`);
   const pages: Page[] = [{ url: home.url, html: home.body }];
   for (const u of pickLinks(home.url, home.body)) {
+    if (!allowed(new URL(u).pathname, rules)) continue;
+    await new Promise((r) => setTimeout(r, pauseMs));
     const p = await get(f, u).catch(() => null);
     if (p && p.status < 400 && /html/i.test(p.type || "text/html") && !isChallenge(p.status, p.body)) pages.push({ url: p.url, html: p.body });
   }

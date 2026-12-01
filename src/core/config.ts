@@ -53,6 +53,8 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
       refreshToken: env.QUICKBOOKS_REFRESH_TOKEN,
       environment: (env.QUICKBOOKS_ENV ?? "sandbox") as "sandbox" | "production",
     },
+    /** Google Places API (New) key: fills phone, address and hours a blocked site didn't give us. Optional. */
+    googlePlacesKey: env.GOOGLE_PLACES_API_KEY || undefined,
     outlook: {
       tenantId: env.MS_TENANT_ID,
       clientId: env.MS_CLIENT_ID,

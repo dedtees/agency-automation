@@ -63,11 +63,24 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 <>
                   <p>{p.shortName} · {p.phone || "no phone found"} · {p.serviceGroups.reduce((n, g) => n + g.groups.length, 0)} services · {p.team.length} people ({p.team.filter((m) => m.photo).length} with photos) · {p.testimonials.length} reviews · {p.photos.length} photos</p>
                   {p.toConfirm.length > 0 && <p className="muted">{p.toConfirm.join(". ")}.</p>}
+                  {(() => {
+                    const label: Record<string, string> = { site: "their site", archive: "the Internet Archive's copy of their site", upload: "pages you uploaded", google: "their Google listing" };
+                    const by = new Map<string, string[]>();
+                    for (const [fact, f] of Object.entries(p.facts)) by.set(f.source, [...(by.get(f.source) ?? []), fact]);
+                    return by.size ? (
+                      <ul className="muted" style={{ fontSize: 13, margin: "4px 0" }}>
+                        {[...by].map(([src, list]) => {
+                          const first = Object.values(p.facts).find((f) => f.source === src);
+                          return <li key={src}>From {first?.url ? <a href={first.url} target="_blank" rel="noreferrer">{label[src]}</a> : label[src]}{src === "archive" && first?.at ? ` (${first.at.slice(0, 10)})` : ""}: {list.join(", ")}</li>;
+                        })}
+                      </ul>
+                    ) : null;
+                  })()}
                   <p className="muted" style={{ fontSize: 13 }}>Read from {p.source?.pages.length ?? 0} pages{p.source?.at ? ` on ${p.source.at.slice(0, 10)}` : ""}. Generate concepts to see Civic, Gallery and Main Street filled with it.</p>
                 </>
               ) : <p className="muted">Nothing yet. Save their website above and it's read automatically.</p>}
             {last?.type === "RESEARCH_BLOCKED" && (
-              <p><strong>Their site blocks automated reading</strong> (a "Verify you are human" check). Open each page in your browser, save it (File › Save Page As, “Webpage, HTML only”), and upload the files below: the home page first, then About, Attorneys, Practice areas and Testimonials.</p>
+              <p><strong>Their site blocks automated reading</strong> (a "Verify you are human" check), and the Internet Archive has no readable copy of it. Open each page in your browser, save it (File › Save Page As, “Webpage, HTML only”), and upload the files below: the home page first, then About, Attorneys, Practice areas and Testimonials.</p>
             )}
             {last?.type === "RESEARCH_FAILED" && <p className="muted">Last try failed: {String(d.error ?? "")}</p>}
             {!manual && (
