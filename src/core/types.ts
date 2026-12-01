@@ -47,8 +47,13 @@ export type MessageStatus = (typeof MESSAGE_STATUSES)[number];
 export const OFFER_KINDS = ["TEMPLATE_DOWNLOAD", "HOSTED_SITE", "CUSTOM_BUILD"] as const;
 export type OfferKind = (typeof OFFER_KINDS)[number];
 
-/** CARE_PLAN: monthly updates, backups, security and small edits (hosted offers). INSTALL: we install the theme on their own hosting (template offer). */
-export const ADDON_KINDS = ["CARE_PLAN", "INSTALL"] as const;
+/**
+ * CARE_PLAN: monthly updates, backups, security and small edits (hosted offers).
+ * INSTALL: we install the theme on their own hosting (template offer).
+ * GOOGLE_PROFILE: we claim, verify and fill out their Google Business Profile (any offer).
+ * SEO: on-page and local SEO setup for their trade and town (any offer).
+ */
+export const ADDON_KINDS = ["CARE_PLAN", "INSTALL", "GOOGLE_PROFILE", "SEO"] as const;
 export type AddonKind = (typeof ADDON_KINDS)[number];
 
 export const ORDER_STATUSES = ["PENDING", "PAID", "FULFILLING", "FULFILLED", "CANCELED", "REFUNDED"] as const;

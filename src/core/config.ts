@@ -53,6 +53,8 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
     addons: {
       CARE_PLAN: { oneTimeCents: 0, monthlyCents: int(env.PRICE_CARE_PLAN_CENTS, 7_900), with: ["HOSTED_SITE", "CUSTOM_BUILD"] as OfferKind[] },
       INSTALL: { oneTimeCents: int(env.PRICE_INSTALL_CENTS, 14_900), monthlyCents: 0, with: ["TEMPLATE_DOWNLOAD"] as OfferKind[] },
+      GOOGLE_PROFILE: { oneTimeCents: int(env.PRICE_GOOGLE_PROFILE_CENTS, 19_900), monthlyCents: 0, with: ["TEMPLATE_DOWNLOAD", "HOSTED_SITE", "CUSTOM_BUILD"] as OfferKind[] },
+      SEO: { oneTimeCents: int(env.PRICE_SEO_CENTS, 39_900), monthlyCents: 0, with: ["TEMPLATE_DOWNLOAD", "HOSTED_SITE", "CUSTOM_BUILD"] as OfferKind[] },
     } satisfies Record<AddonKind, { oneTimeCents: number; monthlyCents: number; with: OfferKind[] }>,
 
     stripe: {

@@ -17,7 +17,61 @@ export const OFFER_NAMES: Record<OfferKind, string> = {
   HOSTED_SITE: "Done-for-you launch",
   CUSTOM_BUILD: "Custom build",
 };
-export const ADDON_NAMES: Record<AddonKind, string> = { CARE_PLAN: "Care plan", INSTALL: "Installation on your hosting" };
+export const ADDON_NAMES: Record<AddonKind, string> = {
+  CARE_PLAN: "Care plan",
+  INSTALL: "Installation on your hosting",
+  GOOGLE_PROFILE: "Google Business Profile setup",
+  SEO: "SEO optimization",
+};
+
+/** What each add-on does, in the client's words. Shown on the offer cards and the features list. */
+export const ADDON_DETAILS: Record<AddonKind, string> = {
+  CARE_PLAN: "Updates, backups, security and small edits whenever you ask",
+  INSTALL: "We install the theme on your hosting for you",
+  GOOGLE_PROFILE: "We claim and verify your Google listing and fill it out: categories, services, hours, photos and a link to your new site, so you show up on Google Maps",
+  SEO: "Page titles and descriptions written for what people in your area search, local business markup, a sitemap, and Google Search Console set up",
+};
+
+type Cell = { kind: "included" } | { kind: "addon"; addon: AddonKind } | { kind: "no" };
+const inc: Cell = { kind: "included" }, no: Cell = { kind: "no" };
+const add = (addon: AddonKind): Cell => ({ kind: "addon", addon });
+
+/** The features list: what each offer includes, and which features are add-ons. One row per feature, one cell per offer. */
+export const FEATURES: { name: string; offers: Record<OfferKind, Cell> }[] = [
+  { name: "Your chosen design, with your details filled in", offers: { TEMPLATE_DOWNLOAD: inc, HOSTED_SITE: inc, CUSTOM_BUILD: inc } },
+  { name: "Works on phones, tablets and computers", offers: { TEMPLATE_DOWNLOAD: inc, HOSTED_SITE: inc, CUSTOM_BUILD: inc } },
+  { name: "Domain registered or connected", offers: { TEMPLATE_DOWNLOAD: no, HOSTED_SITE: inc, CUSTOM_BUILD: inc } },
+  { name: "Fast hosting with SSL", offers: { TEMPLATE_DOWNLOAD: no, HOSTED_SITE: inc, CUSTOM_BUILD: inc } },
+  { name: "Set up and launched for you", offers: { TEMPLATE_DOWNLOAD: add("INSTALL"), HOSTED_SITE: inc, CUSTOM_BUILD: inc } },
+  { name: "Every change you asked for", offers: { TEMPLATE_DOWNLOAD: no, HOSTED_SITE: no, CUSTOM_BUILD: inc } },
+  { name: "Extra pages, copy written and photos sourced with you", offers: { TEMPLATE_DOWNLOAD: no, HOSTED_SITE: no, CUSTOM_BUILD: inc } },
+  { name: ADDON_NAMES.GOOGLE_PROFILE, offers: { TEMPLATE_DOWNLOAD: add("GOOGLE_PROFILE"), HOSTED_SITE: add("GOOGLE_PROFILE"), CUSTOM_BUILD: add("GOOGLE_PROFILE") } },
+  { name: ADDON_NAMES.SEO, offers: { TEMPLATE_DOWNLOAD: add("SEO"), HOSTED_SITE: add("SEO"), CUSTOM_BUILD: add("SEO") } },
+  { name: "Care plan: updates, backups, security, small edits", offers: { TEMPLATE_DOWNLOAD: no, HOSTED_SITE: add("CARE_PLAN"), CUSTOM_BUILD: add("CARE_PLAN") } },
+];
+
+/** The add-ons offered with an offer, in the order they're listed. */
+export function addonsFor(offer: OfferKind): AddonKind[] {
+  const cfg = getConfig();
+  return ADDON_KINDS.filter((a) => cfg.addons[a].with.includes(offer));
+}
+
+/** "+$199" or "+$79/month". */
+export function addonPrice(a: AddonKind): string {
+  const p = getConfig().addons[a];
+  const m = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0 })}`;
+  return p.monthlyCents ? `+${m(p.monthlyCents)}/month` : `+${m(p.oneTimeCents)}`;
+}
+
+/** Paragraphs for the order email about the add-ons that need something from the client. */
+function addonNotes(addons: string[], offer: string): string {
+  const notes: string[] = [];
+  if (addons.includes("GOOGLE_PROFILE")) notes.push("Google Business Profile: we'll set up and fill out your listing. Google verifies the owner itself (usually a short video or a code), so we'll walk you through that one step when it comes up.");
+  if (addons.includes("SEO")) notes.push(offer === "TEMPLATE_DOWNLOAD"
+    ? "SEO optimization: once the theme is on your site, reply with a WordPress admin login and we'll write your page titles and descriptions, add local business markup, and set up your sitemap and Google Search Console."
+    : "SEO optimization: we'll write your page titles and descriptions for what people in your area search, add local business markup, and set up your sitemap and Google Search Console before launch.");
+  return notes.length ? "\n\n" + notes.join("\n\n") : "";
+}
 
 /** The price of an offer with add-ons, line by line. Add-ons that don't go with the offer are dropped. */
 export function quote(offer: OfferKind, addons: string[] = []) {
@@ -87,7 +141,7 @@ export async function fulfillOrder(db: Db, orderId: string) {
   if (!order.concept.packagePath) throw new Error("Concept has no built package");
 
   let subject: string, body: string;
-  const care = order.addons.includes("CARE_PLAN") ? "\n\nYour care plan is active: we keep WordPress, the theme and plugins updated, back up the site, watch its security, and make small edits whenever you ask." : "";
+  const care = (order.addons.includes("CARE_PLAN") ? "\n\nYour care plan is active: we keep WordPress, the theme and plugins updated, back up the site, watch its security, and make small edits whenever you ask." : "") + addonNotes(order.addons, order.offer);
   if (order.offer === "TEMPLATE_DOWNLOAD") {
     const url = await providers.templates().downloadUrl(order.concept.packagePath, 7 * 86_400);
     await db.templateDelivery.create({ data: { orderId, downloadUrl: url, expiresAt: new Date(Date.now() + 7 * 86_400_000) } });
