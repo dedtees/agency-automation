@@ -4,6 +4,7 @@ import { db } from "@/core/db";
 import { themeSlug } from "@/integrations/templates/wp/theme";
 import { getConfig } from "@/core/config";
 import { findPreview, findSiteDir } from "@/research/previews";
+import { conceptHasSite, conceptSiteIsEngine } from "@/services/siteExport";
 import { loadPortal, PortalAccessError } from "@/services/portal";
 import { SectionPreview } from "../../components/SectionPreview";
 import { checkoutAction, favoriteAction } from "./actions";
@@ -40,9 +41,9 @@ export default async function Portal({ params, searchParams }: { params: Promise
               ? <span className="pill owner">★ Your favorite</span>
               : <form action={favoriteAction.bind(null, token, c.id)}><button>Make this my favorite</button></form>}
           </div>
-          {findSiteDir(themeSlug({ name: c.name, client })) && (
+          {conceptHasSite({ ...c, client }) && (
             <div className="card" style={{ margin: "12px 0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              {existsSync(join(findSiteDir(themeSlug({ name: c.name, client }))!, "contact")) ? (
+              {!conceptSiteIsEngine({ ...c, client }) && existsSync(join(findSiteDir(themeSlug({ name: c.name, client }))!, "contact")) ? (
                 <div>
                   <strong>Your full website is ready to explore</strong>
                   <div className="muted" style={{ fontSize: 13 }}>Every page, with your attorneys, practice areas, results and a working contact form. Click around on your laptop or phone.</div>
@@ -54,6 +55,14 @@ export default async function Portal({ params, searchParams }: { params: Promise
                 </div>
               )}
               <a className="btn primary" href={`/p/${token}/site/${c.id}/`} target="_blank" rel="noopener">Open the website</a>
+            </div>
+          )}
+          {conceptSiteIsEngine({ ...c, client }) && (
+            <div style={{ margin: "12px 0", borderRadius: 8, border: "1px solid var(--line)", overflow: "hidden", aspectRatio: "16 / 10", position: "relative" }}>
+              {/* A live, scaled-down view of the home page (no screenshot exists for an engine-built site). */}
+              <iframe src={`/p/${token}/site/${c.id}/`} title={`${c.name} home page`} loading="lazy" tabIndex={-1} aria-hidden="true"
+                style={{ position: "absolute", top: 0, left: 0, width: "160%", height: "160%", border: 0, transform: "scale(0.625)", transformOrigin: "0 0", pointerEvents: "none" }} />
+              <a href={`/p/${token}/site/${c.id}/`} target="_blank" rel="noopener" style={{ position: "absolute", inset: 0 }} aria-label={`Open the ${c.name} website`} />
             </div>
           )}
           {findPreview(themeSlug({ name: c.name, client }), "desktop-fold") && (

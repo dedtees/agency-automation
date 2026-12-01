@@ -14,7 +14,7 @@ export const ClientProfileSchema = z.object({
   phone: z.string(),
   fax: z.string().optional(),
   email: z.string().optional(),
-  address: z.object({ street: z.string(), city: z.string(), state: z.string(), zip: z.string(), note: z.string().optional(), mapsQuery: z.string().optional() }),
+  address: z.object({ street: z.string().default(""), city: z.string().default(""), state: z.string().default(""), zip: z.string().default(""), note: z.string().optional(), mapsQuery: z.string().optional() }),
   serviceArea: z.string().optional(),
   languages: z.array(z.string()).default([]),
   about: z.array(z.string()).min(1),
@@ -23,7 +23,7 @@ export const ClientProfileSchema = z.object({
     audience: z.string(),
     groups: z.array(z.object({ name: z.string(), blurb: z.string().optional(), covers: z.array(z.string()).default([]) })),
   })).min(1),
-  team: z.array(z.object({ name: z.string(), role: z.string() })).default([]),
+  team: z.array(z.object({ name: z.string(), role: z.string(), focus: z.string().optional(), photo: z.string().optional() })).default([]),
   testimonials: z.array(z.object({ quote: z.string(), author: z.string() })).default([]),
   results: z.array(z.object({ title: z.string(), detail: z.string().optional() })).default([]),
   payments: z.object({ label: z.string(), url: z.string(), note: z.string().optional() }).optional(),
@@ -40,6 +40,12 @@ export const ClientProfileSchema = z.object({
     offerNote: z.string().optional(),    // supporting line, "Contact us today! We are here for you."
     headline: z.string().optional(),     // their main heading
   }).optional(),
+  /** Their visual identity, read off their current site: logo and main brand color. */
+  brand: z.object({ logo: z.string().optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() }).optional(),
+  /** Their own photos (office, building, town, work), best first. Absolute URLs or repo-relative paths. */
+  photos: z.array(z.object({ src: z.string(), alt: z.string().default(""), width: z.number().optional(), height: z.number().optional() })).default([]),
+  /** Where this profile came from: written by hand, or read off their site by the engine. */
+  source: z.object({ kind: z.enum(["manual", "crawl", "crawl+claude"]), url: z.string().optional(), pages: z.array(z.string()).default([]), at: z.string().optional() }).optional(),
   /** Things the client should confirm before launch (conflicting facts found during research). */
   toConfirm: z.array(z.string()).default([]),
   /** Repo-relative folder with a full site build (content.json + assets/), e.g. case-studies/<slug>/site. */
