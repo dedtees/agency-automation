@@ -94,5 +94,8 @@ export const FeedbackInputSchema = z.object({
   rating: z.number().int().min(1).max(5).optional(),
   verdict: z.enum(SECTION_VERDICTS).optional(),
   comment: z.string().max(4000).optional(),
+  /** A preview-site section with no Section row (see Feedback.target). Ignored when sectionId is set. */
+  target: z.string().max(200).optional(),
+  targetLabel: z.string().max(200).optional(),
 });
 export type FeedbackInput = z.infer<typeof FeedbackInputSchema>;

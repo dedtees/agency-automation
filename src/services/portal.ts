@@ -52,12 +52,13 @@ export async function submitFeedback(db: Db, token: string, input: FeedbackInput
     if (!ok) throw new PortalAccessError("Unknown section");
   }
   const sectionId = f.sectionId ?? null;
+  const target = sectionId ? null : f.target ?? null;
   // Prisma can't upsert on a compound unique containing NULL, so do it by hand.
-  const existing = await db.feedback.findFirst({ where: { clientId, conceptId: concept.id, sectionId } });
-  const data = { rating: f.rating ?? null, verdict: f.verdict ?? null, comment: f.comment?.trim() || null };
+  const existing = await db.feedback.findFirst({ where: { clientId, conceptId: concept.id, sectionId, target } });
+  const data = { rating: f.rating ?? null, verdict: f.verdict ?? null, comment: f.comment?.trim() || null, ...(target ? { targetLabel: f.targetLabel ?? target } : {}) };
   const saved = existing
     ? await db.feedback.update({ where: { id: existing.id }, data })
-    : await db.feedback.create({ data: { clientId, conceptId: concept.id, sectionId, ...data } });
+    : await db.feedback.create({ data: { clientId, conceptId: concept.id, sectionId, target, ...data } });
   await transition(db, clientId, "PORTAL_ACTIVITY", { actor: "client", allowNoop: true });
   return saved;
 }
@@ -75,11 +76,13 @@ export async function feedbackSummary(db: Db, clientId: string) {
   const concepts = await db.concept.findMany({
     where: { clientId, status: "APPROVED" },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    include: { sections: { orderBy: { position: "asc" }, include: { feedback: true } }, feedback: { where: { sectionId: null } } },
+    include: { sections: { orderBy: { position: "asc" }, include: { feedback: true } }, feedback: { where: { sectionId: null }, orderBy: { createdAt: "asc" } } },
   });
   return concepts.map((c) => ({
     concept: c.name,
-    overall: c.feedback[0] ?? null,
+    overall: c.feedback.find((f) => !f.target) ?? null,
+    /** Ticks on parts of the preview site that aren't one of the concept's sections. */
+    site: c.feedback.filter((f) => f.target && (f.verdict || f.comment)).map((f) => ({ section: f.targetLabel ?? f.target!, verdict: (f.verdict ?? null) as SectionVerdict | null, comment: f.comment })),
     sections: c.sections.map((s) => ({ section: s.title, kind: s.kind, rating: s.feedback[0]?.rating ?? null, verdict: (s.feedback[0]?.verdict ?? null) as SectionVerdict | null, comment: s.feedback[0]?.comment ?? null })),
     approved: c.sections.filter((s) => s.feedback[0]?.verdict === "APPROVED").length,
     changes: c.sections.filter((s) => s.feedback[0]?.verdict === "CHANGES").length,
@@ -93,7 +96,7 @@ export async function changeRequests(db: Db, clientId: string) {
     where: { clientId, verdict: "CHANGES", concept: { status: "APPROVED" } },
     include: { section: true, concept: true }, orderBy: { updatedAt: "asc" },
   });
-  return rows.map((r) => ({ concept: r.concept.name, conceptId: r.conceptId, section: r.section?.title ?? "Overall", comment: r.comment ?? "" }));
+  return rows.map((r) => ({ concept: r.concept.name, conceptId: r.conceptId, section: r.section?.title ?? r.targetLabel ?? "Overall", comment: r.comment ?? "" }));
 }
 
 /** Gives the client's newest live link (and the links sharing its expiry) more time. Owner action. */

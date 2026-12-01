@@ -130,19 +130,23 @@ model Section {
 
 /// A client's rating/comment on a section, or on a concept overall (sectionId null).
 model Feedback {
-  id        String   @id @default(cuid())
-  clientId  String
-  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  conceptId String
-  concept   Concept  @relation(fields: [conceptId], references: [id], onDelete: Cascade)
-  sectionId String?
-  section   Section? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  rating    Int?
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  conceptId   String
+  concept     Concept  @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  sectionId   String?
+  section     Section? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  rating      Int?
   /// enum: SectionVerdict. The client's tick on this section: APPROVED, or CHANGES (with what to change in comment).
-  verdict   String?
-  comment   String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  verdict     String?
+  comment     String?
+  /// A section of the full preview site that isn't one of the concept's Sections (hand-built pages): "<page>#<section-slug>".
+  target      String?
+  /// What the client saw it called: "<Page> · <Section>".
+  targetLabel String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@unique([clientId, conceptId, sectionId])
 }

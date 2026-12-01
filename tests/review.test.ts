@@ -66,4 +66,24 @@ describe("section review", () => {
     const after = await (await siteGET(new Request("http://x"), { params: Promise.resolve({ token, conceptId: concept.id, path: [] }) })).text();
     expect(after).not.toContain("window.__review=");
   });
+
+  it("ticks on hand-built pages save by page and section, come back on reload, and reach Eric and the custom build", async () => {
+    const { c, concept, token } = await setup();
+    expect((await post(token, { conceptId: concept.id, target: "about#our-story", label: "About · Our story", verdict: "CHANGES", comment: "Add the 1998 founding" })).status).toBe(200);
+    expect((await post(token, { conceptId: concept.id, target: "home#why-us", label: "Home · Why us", verdict: "APPROVED" })).status).toBe(200);
+    expect((await post(token, { conceptId: concept.id, target: "bad target" })).status).toBe(400);
+
+    const civic = (await feedbackSummary(db, c.id)).find((x) => x.concept === "Civic")!;
+    expect(civic.overall).toBeNull();
+    expect(civic.site).toEqual([
+      { section: "About · Our story", verdict: "CHANGES", comment: "Add the 1998 founding" },
+      { section: "Home · Why us", verdict: "APPROVED", comment: null },
+    ]);
+    expect(await changeRequests(db, c.id)).toEqual([{ concept: "Civic", conceptId: concept.id, section: "About · Our story", comment: "Add the 1998 founding" }]);
+
+    const page = await (await siteGET(new Request("http://x"), { params: Promise.resolve({ token, conceptId: concept.id, path: [] }) })).text();
+    expect(page).toContain('"about#our-story":{"verdict":"CHANGES","comment":"Add the 1998 founding"}');
+    expect(page).toContain(`"base":"/p/${token}/site/${concept.id}/"`);
+    expect(page).toContain("rv-switch"); // the on/off switch for a clean preview
+  });
 });
