@@ -9,7 +9,9 @@ import { isChallenge, pickLinks, RESEARCH_UA, secondHop } from "./crawl";
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 const WAYBACK = "https://web.archive.org";
 
-export interface ArchiveCopy { pages: Page[]; snapshots: string[]; capturedAt: string }
+/** stale: pages whose newest archived copy is over a year older than the home page's, left out because they're likely out of date. */
+export interface ArchiveCopy { pages: Page[]; snapshots: string[]; capturedAt: string; stale: { url: string; archivedOn: string }[] }
+const STALE_DAYS = 365;
 
 const stampOf = (u: string) => u.match(/\/web\/(\d{14})/)?.[1];
 export const stampDate = (s: string) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
@@ -56,16 +58,19 @@ export async function readFromArchive(website: string, f: FetchLike = fetch, dea
   }
   const pages: Page[] = [{ url: site.href, html: home.html }];
   const snapshots = [rawUrl(home.stamp, site.href).replace("id_/", "/")];
+  const stale: ArchiveCopy["stale"] = [];
   const read = async (urls: string[]) => {
     for (const u of urls) {
       if (Date.now() > until) break;
       const r = await get(f, rawUrl(home!.stamp, u)).catch(() => null);
       if (!r || r.status >= 400 || isChallenge(200, r.body) || !/<html|<body/i.test(r.body)) continue;
+      const stamp = stampOf(r.url) ?? home!.stamp;
+      if ((Date.parse(stampDate(home!.stamp)) - Date.parse(stampDate(stamp))) / 86_400_000 > STALE_DAYS) { stale.push({ url: u, archivedOn: stampDate(stamp) }); continue; }
       pages.push({ url: u, html: r.body });
       snapshots.push(r.url.replace("id_/", "/"));
     }
   };
   await read(pickLinks(site.href, home.html));
   await read(secondHop(site.href, pages));
-  return { pages, snapshots, capturedAt: stampDate(home.stamp) };
+  return { pages, snapshots, capturedAt: stampDate(home.stamp), stale };
 }

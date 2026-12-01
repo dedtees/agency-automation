@@ -62,7 +62,7 @@ export function outlinePages(pages: Page[]) {
 }
 
 /** Bump when the reader improves, so deploys re-read profiles an older reader wrote. */
-export const RESEARCH_VERSION = 3;
+export const RESEARCH_VERSION = 4;
 
 type FactSource = "site" | "archive" | "upload" | "google";
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
@@ -98,6 +98,7 @@ export async function researchClientSite(db: Db, clientId: string, opts: { pages
   let from: FactSource = "upload";
   let sourceUrls = pages?.map((p) => p.url) ?? [];
   let archivedOn: string | undefined;
+  let staleNotes: string[] = [];
   if (!pages?.length) {
     if (!client.website) return { status: "failed" as const, reason: "No website on file." };
     try {
@@ -118,6 +119,7 @@ export async function researchClientSite(db: Db, clientId: string, opts: { pages
       from = "archive";
       sourceUrls = copy.snapshots;
       archivedOn = copy.capturedAt;
+      staleNotes = copy.stale.map((x) => `Left out ${new URL(x.url).pathname}: the archive's newest copy is from ${x.archivedOn}, likely out of date. Ask the client for it`);
     }
   }
   const { profile, found, missing } = extractProfile(pages);
@@ -129,6 +131,7 @@ export async function researchClientSite(db: Db, clientId: string, opts: { pages
     facts[k] = { source: from, url: from === "upload" ? undefined : sourceUrls[0], at: archivedOn ?? at };
   }
   const toConfirm = missing.map((m) => `Not found on their site: ${m}`);
+  toConfirm.push(...staleNotes);
   if (archivedOn) toConfirm.unshift(`Read from the Internet Archive's copy of their site from ${archivedOn}, because the live site blocks automated reading. Confirm anything that may have changed since`);
 
   // Google Business Profile: plain facts only, flagged for the client to confirm.

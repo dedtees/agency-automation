@@ -28,6 +28,7 @@ function blockedSiteWithArchive(log: string[] = []) {
       const at = `https://web.archive.org/web/20250901123456id_/${original.href}`;
       if (original.pathname === "/") return html(firm.home, 200, at);
       if (original.pathname === "/attorneys/") return html(firm.attorneys, 200, at);
+      if (original.pathname === "/about/") return html("<html><body><p>Old about page</p></body></html>", 200, `https://web.archive.org/web/20200101000000id_/${original.href}`);
       return html("not archived", 404);
     }
     if (u.hostname === "places.googleapis.com") {
@@ -68,6 +69,7 @@ describe("when the live site blocks automated reading", () => {
     expect(copy?.capturedAt).toBe("2025-09-01");
     expect(copy?.pages.map((p) => p.url)).toEqual(["https://riveracole.example/", "https://riveracole.example/attorneys/"]);
     expect(copy?.snapshots[0]).toBe("https://web.archive.org/web/20250901123456/https://riveracole.example/");
+    expect(copy?.stale).toEqual([{ url: "https://riveracole.example/about/", archivedOn: "2020-01-01" }]);
   });
 
   it("falls back to the archive automatically, keeps images readable and records where each fact came from", async () => {
