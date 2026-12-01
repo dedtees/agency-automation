@@ -1,0 +1,100 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sentLog } from "../src/integrations/email/console";
+import { stripePayments } from "../src/integrations/payments/stripe";
+import { runDueJobs } from "../src/jobs/queue";
+import { approveConcepts, requestConcepts } from "../src/services/concepts";
+import { handlePaymentEvent, launchOrder, quote, startCheckout } from "../src/services/orders";
+import { approveMessage } from "../src/services/outreach";
+import { chooseFavorite, loadPortal, submitFeedback } from "../src/services/portal";
+import { db, resetDb } from "./helpers";
+
+beforeEach(async () => { await resetDb(); sentLog.length = 0; });
+afterEach(() => vi.unstubAllGlobals());
+
+const tokenFrom = (body: string) => body.match(/\/p\/([\w-]+)/)![1];
+
+/** A client who has their invite, has reviewed and picked a favorite. */
+async function readyToBuy() {
+  const c = await db.client.create({ data: { businessName: "Bergen Plumbing Co", contactName: "Mike", email: "mike@bergen.test", industry: "Plumbing", city: "Hackensack", state: "NJ" } });
+  await requestConcepts(db, c.id);
+  await runDueJobs(db);
+  await approveConcepts(db, c.id);
+  await approveMessage(db, (await db.outboundMessage.findFirstOrThrow({ where: { clientId: c.id } })).id);
+  await runDueJobs(db);
+  const token = tokenFrom(sentLog[0].text);
+  const portal = await loadPortal(db, token);
+  const fav = portal.concepts[0];
+  await submitFeedback(db, token, { conceptId: fav.id, sectionId: fav.sections[0].id, verdict: "CHANGES", comment: "Bigger phone number" });
+  await submitFeedback(db, token, { conceptId: portal.concepts[1].id, sectionId: portal.concepts[1].sections[0].id, verdict: "CHANGES", comment: "Not on the favorite" });
+  await chooseFavorite(db, token, fav.id);
+  sentLog.length = 0;
+  return { client: c, token };
+}
+
+async function buy(token: string, offer: Parameters<typeof startCheckout>[2], addons: string[] = []) {
+  const s = await startCheckout(db, token, offer, addons);
+  await handlePaymentEvent(db, { type: "checkout.completed", checkoutId: s.checkoutId, subscriptionId: "sub_1" });
+  await runDueJobs(db);
+  return db.order.findFirstOrThrow({ where: { checkoutId: s.checkoutId } });
+}
+
+describe("offers and add-ons", () => {
+  it("prices each offer line by line, dropping add-ons that don't go with it", () => {
+    expect(quote("TEMPLATE_DOWNLOAD", ["INSTALL", "CARE_PLAN"])).toMatchObject({ addons: ["INSTALL"], oneTimeCents: 49_900 + 14_900, monthlyCents: null });
+    expect(quote("HOSTED_SITE", ["CARE_PLAN", "CARE_PLAN", "bogus"])).toMatchObject({ addons: ["CARE_PLAN"], oneTimeCents: 99_900, monthlyCents: 4_900 + 7_900 });
+    const custom = quote("CUSTOM_BUILD");
+    expect(custom).toMatchObject({ addons: [], oneTimeCents: 249_900, monthlyCents: 4_900 });
+    expect(custom.lines.map((l) => l.name)).toEqual(["Custom build (setup)", "Hosting, domain and SSL"]);
+  });
+
+  it("Stripe gets one line per item, as a subscription when anything is monthly", async () => {
+    let sent = new URLSearchParams();
+    vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => { sent = new URLSearchParams(String(init.body)); return new Response(JSON.stringify({ id: "cs_1", url: "https://stripe.test/cs_1" })); });
+    process.env.STRIPE_SECRET_KEY = "sk_test";
+    const q = quote("HOSTED_SITE", ["CARE_PLAN"]);
+    await stripePayments.createCheckout({ orderId: "o1", offer: "HOSTED_SITE", currency: "usd", description: "x", oneTimeCents: q.oneTimeCents, monthlyCents: q.monthlyCents, lineItems: q.lines, successUrl: "s", cancelUrl: "c" });
+    delete process.env.STRIPE_SECRET_KEY;
+    expect(sent.get("mode")).toBe("subscription");
+    expect(sent.get("line_items[0][price_data][unit_amount]")).toBe("99900");
+    expect(sent.get("line_items[0][price_data][recurring][interval]")).toBeNull();
+    expect(sent.get("line_items[2][price_data][product_data][name]")).toBe("Care plan");
+    expect(sent.get("line_items[2][price_data][recurring][interval]")).toBe("month");
+  });
+});
+
+describe("buying", () => {
+  it("theme + installation: the download link email says we'll install it", async () => {
+    const { token } = await readyToBuy();
+    const o = await buy(token, "TEMPLATE_DOWNLOAD", ["INSTALL"]);
+    expect(o).toMatchObject({ status: "FULFILLED", addons: ["INSTALL"], oneTimeCents: 64_800, monthlyCents: null });
+    expect(sentLog[0].text).toMatch(/Download your theme/);
+    expect(sentLog[0].text).toMatch(/install it for you/);
+  });
+
+  it("done-for-you launch + care plan: the site is provisioned and the care plan confirmed", async () => {
+    const { client, token } = await readyToBuy();
+    const o = await buy(token, "HOSTED_SITE", ["CARE_PLAN"]);
+    expect(o).toMatchObject({ status: "FULFILLED", monthlyCents: 12_800 });
+    expect(await db.deployment.count({ where: { orderId: o.id } })).toBe(1);
+    expect(sentLog[0].text).toMatch(/care plan is active/);
+    expect((await db.client.findUniqueOrThrow({ where: { id: client.id } })).stage).toBe("DELIVERED");
+  });
+
+  it("custom build: kickoff email lists the changes they asked for on that design, then Eric launches it", async () => {
+    const { client, token } = await readyToBuy();
+    const o = await buy(token, "CUSTOM_BUILD");
+    expect(o.status).toBe("FULFILLING");
+    expect((await db.client.findUniqueOrThrow({ where: { id: client.id } })).stage).toBe("FULFILLING");
+    expect(await db.deployment.count()).toBe(0);
+    expect(sentLog[0].subject).toMatch(/^We're starting your/);
+    expect(sentLog[0].text).toContain("• Hero: Bigger phone number");
+    expect(sentLog[0].text).not.toContain("Not on the favorite");
+
+    await launchOrder(db, o.id);
+    await runDueJobs(db);
+    expect((await db.order.findUniqueOrThrow({ where: { id: o.id } })).status).toBe("FULFILLED");
+    expect((await db.client.findUniqueOrThrow({ where: { id: client.id } })).stage).toBe("DELIVERED");
+    expect(sentLog.at(-1)!.subject).toBe("Your new website is live");
+    await expect(launchOrder(db, o.id)).rejects.toThrow();
+  });
+});

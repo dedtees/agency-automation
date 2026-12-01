@@ -7,7 +7,9 @@ export interface CheckoutRequest {
   description: string;
   currency: string;
   oneTimeCents: number;
-  monthlyCents?: number | null; // HOSTED_SITE: setup fee + subscription
+  monthlyCents?: number | null; // hosted offers: setup fee + subscription
+  /** What they're buying, line by line (offer, add-ons, hosting). Totals above are the sums. */
+  lineItems?: { name: string; amountCents: number; recurring?: "month" }[];
   successUrl: string;
   cancelUrl: string;
 }

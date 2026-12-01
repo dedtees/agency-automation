@@ -17,7 +17,7 @@ export async function favoriteAction(token: string, conceptId: string) {
   revalidatePath(`/p/${token}`);
 }
 
-export async function checkoutAction(token: string, offer: OfferKind) {
-  const session = await startCheckout(db, token, offer);
+export async function checkoutAction(token: string, offer: OfferKind, form: FormData) {
+  const session = await startCheckout(db, token, offer, form.getAll("addon").map(String));
   redirect(session.url);
 }

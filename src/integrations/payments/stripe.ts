@@ -1,6 +1,6 @@
 // Stripe Checkout via the REST API (no SDK dependency until we commit to Stripe).
-// TEMPLATE_DOWNLOAD -> mode=payment. HOSTED_SITE -> mode=subscription with the
-// monthly price plus the setup fee as a one-time line item on the first invoice.
+// One-time purchases (the template, + install) -> mode=payment. Hosted offers -> mode=subscription
+// with the monthly hosting (and care plan) plus the one-time setup on the first invoice.
 // TODO before go-live: verify webhook signatures (Stripe-Signature, HMAC-SHA256 with
 // STRIPE_WEBHOOK_SECRET), use Stripe Price IDs instead of inline price_data if preferred.
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -24,22 +24,22 @@ export const stripePayments: PaymentProvider = {
       client_reference_id: req.orderId,
       "metadata[orderId]": req.orderId,
       customer_email: req.customerEmail ?? undefined,
-      "line_items[0][quantity]": 1,
-      "line_items[0][price_data][currency]": req.currency,
-      "line_items[0][price_data][unit_amount]": req.oneTimeCents,
-      "line_items[0][price_data][product_data][name]": req.description,
     };
-    if (req.monthlyCents) {
+    // One Stripe line per item: the offer, any add-ons, and the monthly hosting / care plan.
+    const lines = req.lineItems?.length ? req.lineItems : [
+      { name: req.monthlyCents ? `${req.description} (setup)` : req.description, amountCents: req.oneTimeCents },
+      ...(req.monthlyCents ? [{ name: "Hosting & maintenance", amountCents: req.monthlyCents, recurring: "month" as const }] : []),
+    ];
+    lines.filter((l) => l.amountCents > 0).forEach((l, i) => {
+      fields[`line_items[${i}][quantity]`] = 1;
+      fields[`line_items[${i}][price_data][currency]`] = req.currency;
+      fields[`line_items[${i}][price_data][unit_amount]`] = l.amountCents;
+      fields[`line_items[${i}][price_data][product_data][name]`] = l.name;
+      if (l.recurring) fields[`line_items[${i}][price_data][recurring][interval]`] = l.recurring;
+    });
+    if (lines.some((l) => l.recurring && l.amountCents > 0)) {
       fields.mode = "subscription";
-      fields["line_items[0][price_data][product_data][name]"] = `${req.description} (setup)`;
-      Object.assign(fields, {
-        "line_items[1][quantity]": 1,
-        "line_items[1][price_data][currency]": req.currency,
-        "line_items[1][price_data][unit_amount]": req.monthlyCents,
-        "line_items[1][price_data][recurring][interval]": "month",
-        "line_items[1][price_data][product_data][name]": "Hosting & maintenance",
-        "subscription_data[metadata][orderId]": req.orderId,
-      });
+      fields["subscription_data[metadata][orderId]"] = req.orderId;
     } else fields.mode = "payment";
 
     const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {

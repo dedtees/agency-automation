@@ -1,6 +1,6 @@
 // All runtime settings in one place. Every provider is chosen by env var so
 // it can be swapped without touching pipeline code.
-import type { OfferKind } from "./types";
+import type { AddonKind, OfferKind } from "./types";
 
 const bool = (v: string | undefined, d: boolean) => (v == null || v === "" ? d : /^(1|true|yes)$/i.test(v));
 const int = (v: string | undefined, d: number) => (v ? parseInt(v, 10) : d);
@@ -45,7 +45,15 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
         oneTimeCents: int(env.PRICE_SETUP_CENTS, 99_900),
         monthlyCents: int(env.PRICE_MONTHLY_CENTS, 4_900),
       },
+      CUSTOM_BUILD: {
+        oneTimeCents: int(env.PRICE_CUSTOM_CENTS, 249_900),
+        monthlyCents: int(env.PRICE_MONTHLY_CENTS, 4_900),
+      },
     } satisfies Record<OfferKind, { oneTimeCents: number; monthlyCents: number | null }>,
+    addons: {
+      CARE_PLAN: { oneTimeCents: 0, monthlyCents: int(env.PRICE_CARE_PLAN_CENTS, 7_900), with: ["HOSTED_SITE", "CUSTOM_BUILD"] as OfferKind[] },
+      INSTALL: { oneTimeCents: int(env.PRICE_INSTALL_CENTS, 14_900), monthlyCents: 0, with: ["TEMPLATE_DOWNLOAD"] as OfferKind[] },
+    } satisfies Record<AddonKind, { oneTimeCents: number; monthlyCents: number; with: OfferKind[] }>,
 
     stripe: {
       secretKey: env.STRIPE_SECRET_KEY,

@@ -7,8 +7,10 @@ import { conceptHasSite } from "@/services/siteExport";
 import { portalUrlFrom } from "@/services/caseStudy";
 import { feedbackSummary } from "@/services/portal";
 import { getConfig } from "@/core/config";
+import type { AddonKind, OfferKind } from "@/core/types";
+import { ADDON_NAMES, OFFER_NAMES } from "@/services/orders";
 import { watermarkCode } from "@/services/protect";
-import { extendLinksAction, revokeLinksAction, approveConceptsAction, draftInviteAction, shareLinkAction, holdClientAction, requestConceptsAction, researchSiteAction, setWebsiteAction, uploadSitePagesAction, viewAsClientAction } from "../../actions";
+import { launchOrderAction, extendLinksAction, revokeLinksAction, approveConceptsAction, draftInviteAction, shareLinkAction, holdClientAction, requestConceptsAction, researchSiteAction, setWebsiteAction, uploadSitePagesAction, viewAsClientAction } from "../../actions";
 
 // Saving the website audits it during the request.
 export const maxDuration = 60;
@@ -220,8 +222,10 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         <div className="card">
           <h3>Orders</h3>
           {client.orders.map((o) => (
-            <div key={o.id}>{o.offer} · {o.status} · ${(o.oneTimeCents / 100).toFixed(2)}{o.monthlyCents ? ` + $${(o.monthlyCents / 100).toFixed(2)}/mo` : ""}
-              {o.deployment?.siteUrl && <> · <a href={o.deployment.siteUrl}>{o.deployment.siteUrl}</a></>}
+            <div key={o.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "4px 0" }}>
+              <span>{OFFER_NAMES[o.offer as OfferKind] ?? o.offer}{o.addons.length ? ` + ${o.addons.map((a) => ADDON_NAMES[a as AddonKind] ?? a).join(", ")}` : ""} · {o.status} · ${(o.oneTimeCents / 100).toFixed(2)}{o.monthlyCents ? ` + $${(o.monthlyCents / 100).toFixed(2)}/mo` : ""}</span>
+              {o.deployment?.siteUrl && <a href={o.deployment.siteUrl}>{o.deployment.siteUrl}</a>}
+              {o.offer === "CUSTOM_BUILD" && o.status === "FULFILLING" && <form action={launchOrderAction.bind(null, o.id, id)}><button className="primary">Build finished: launch site</button></form>}
             </div>
           ))}
         </div>

@@ -34,3 +34,9 @@ button.tick { font-size: 14px; padding: 6px 12px; }
 button.tick.on.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
 button.tick.on.change { background: #b7791f; border-color: #b7791f; color: #fff; }
 .progress { font-size: 13px; color: var(--muted); }
+.tiers { display:grid; gap:12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items:stretch; }
+.tier { display:flex; flex-direction:column; gap:8px; margin:0; }
+.tier.rec { border:2px solid var(--accent); }
+.tier ul { margin:4px 0; padding-left:18px; font-size:14px; flex:1; }
+.tier .addon { display:flex; gap:8px; align-items:flex-start; font-size:13px; background:#f6f8fb; border-radius:6px; padding:8px; }
+.tier .addon input { width:auto; margin-top:3px; }

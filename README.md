@@ -45,6 +45,16 @@ To put it online, see [DEPLOY.md](DEPLOY.md) (Vercel + Supabase).
 ★ = approval gate, on by default (`OUTREACH_REQUIRES_APPROVAL`, `CONCEPTS_REQUIRE_APPROVAL`).
 Every stage change is checked against `src/pipeline/stages.ts` and logged as a `PipelineEvent`.
 
+## Outreach, protection, review and sales
+
+| Stage | What happens | Where |
+|---|---|---|
+| Outreach | Approving concepts drafts the invite, written for who they are: a business with no website hears about getting found; an existing client hears what their audit found. If they don't open the link, a follow-up is drafted after 3 days and a last note after 7 (`FOLLOW_UP_1_DAYS`, `FOLLOW_UP_2_DAYS`). Every email waits in the Outbox for approval. Leads with no email get a call script and a link to text them | `src/services/campaigns.ts`, Admin › Outbox |
+| CAN-SPAM | Every marketing email gets the agency name and `AGENCY_POSTAL_ADDRESS`, why they're getting it, and an unsubscribe link (`/u/<token>`, plus one-click List-Unsubscribe headers on Resend). Nothing marketing can be approved without the address, and nothing is sent after someone unsubscribes | `src/services/campaigns.ts`, `app/u/` |
+| Preview protection | Every portal page and preview site is watermarked with the client's name and a code unique to their link, served no-store/noindex/no-framing, with copy, save, print and view-source shortcuts off. Links last `PORTAL_LINK_DAYS` (21); the client page shows views and can extend or turn off links. The installable theme only ever goes out as a signed link after payment. A screenshot or phone photo can't be prevented; the watermark makes it traceable | `src/services/protect.ts` |
+| Review | Each section gets ✓ Looks good / ✎ Needs changes with a note, on the portal page and as bars right on the preview site | `src/services/siteReview.ts`, `app/p/[token]/review` |
+| Sales | Three offers: the WordPress theme ($499, + install $149), done-for-you launch ($999 + $49/mo hosting), custom build ($2,499 + $49/mo), with a care plan (+$79/mo) on hosted offers. The recommended offer depends on whether they already have a site. A custom build's kickoff email lists the changes they asked for; "Build finished: launch site" on the client page puts it live. Prices: `PRICE_*_CENTS` | `src/services/orders.ts` |
+
 ## Layout
 
 | Path | What it is |

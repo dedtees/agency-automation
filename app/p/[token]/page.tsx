@@ -8,6 +8,8 @@ import { conceptHasSite, conceptSiteIsEngine } from "@/services/siteExport";
 import { loadPortal, PortalAccessError } from "@/services/portal";
 import { SectionPreview } from "../../components/SectionPreview";
 import { checkoutAction, favoriteAction } from "./actions";
+import type { AddonKind, OfferKind } from "@/core/types";
+import { audienceOf } from "@/services/campaigns";
 import { SectionFeedback } from "./SectionFeedback";
 import { PreviewGuard } from "./PreviewGuard";
 import { GUARD_SCRIPT, watermarkBackground, watermarkCode } from "@/services/protect";
@@ -103,25 +105,46 @@ export default async function Portal({ params, searchParams }: { params: Promise
         </section>
       ))}
 
-      {client.favoriteConceptId && !paidOrder && (
-        <section className="card">
-          <h2>Ready to go?</h2>
-          <div className="grid">
-            <form action={checkoutAction.bind(null, token, "TEMPLATE_DOWNLOAD")} className="card">
-              <h3>WordPress template</h3>
-              <p>Download the theme and install it on your own WordPress site.</p>
-              <p><strong>{money(cfg.pricing.TEMPLATE_DOWNLOAD.oneTimeCents)}</strong> one time</p>
-              <button className="primary">Buy template</button>
-            </form>
-            <form action={checkoutAction.bind(null, token, "HOSTED_SITE")} className="card">
-              <h3>We build & host it</h3>
-              <p>We set up the site on WordPress, host it, and keep it updated.</p>
-              <p><strong>{money(cfg.pricing.HOSTED_SITE.oneTimeCents)}</strong> setup + <strong>{money(cfg.pricing.HOSTED_SITE.monthlyCents!)}</strong>/month</p>
-              <button className="primary">Get started</button>
-            </form>
-          </div>
-        </section>
-      )}
+      {client.favoriteConceptId && !paidOrder && (() => {
+        const fav = client.concepts.find((c) => c.id === client.favoriteConceptId);
+        const changes = client.feedback.filter((f) => f.conceptId === client.favoriteConceptId && f.verdict === "CHANGES").length;
+        const recommended: OfferKind = audienceOf(client) === "has-website" ? "CUSTOM_BUILD" : "HOSTED_SITE";
+        const tiers: { offer: OfferKind; title: string; blurb: string; includes: string[]; addon?: AddonKind; addonText?: string; cta: string }[] = [
+          { offer: "TEMPLATE_DOWNLOAD", title: "The WordPress theme", blurb: "The design as a ready-to-install WordPress theme. You host and run it yourself.",
+            includes: [`The ${fav?.name ?? ""} theme, installable in minutes`, "Your details already filled in", "Works with any WordPress host"],
+            addon: "INSTALL", addonText: `We install it on your hosting for you (+${money(cfg.addons.INSTALL.oneTimeCents)})`, cta: "Buy the theme" },
+          { offer: "HOSTED_SITE", title: "Done-for-you launch", blurb: "We set up everything and put it live. You don't touch a thing.",
+            includes: ["Domain registered or connected", "Fast WordPress hosting with SSL", "The site set up with your details", "Live in about a week"],
+            addon: "CARE_PLAN", addonText: `Care plan: updates, backups, security and small edits whenever you ask (+${money(cfg.addons.CARE_PLAN.monthlyCents)}/month)`, cta: "Launch my site" },
+          { offer: "CUSTOM_BUILD", title: "Custom build", blurb: "We take this design all the way: polished, complete and built around your business.",
+            includes: [changes ? `Every change you asked for (${changes} so far)` : "Every change you ask for", "Extra pages: services, about, contact, gallery", "Copy written and photos sourced with you", ...(recommended === "CUSTOM_BUILD" ? ["Your old site's content moved over"] : []), "Domain, hosting and launch included"],
+            addon: "CARE_PLAN", addonText: `Care plan: updates, backups, security and small edits whenever you ask (+${money(cfg.addons.CARE_PLAN.monthlyCents)}/month)`, cta: "Start my custom build" },
+        ];
+        return (
+          <section className="card" id="buy">
+            <h2 style={{ marginTop: 0 }}>Ready to make {fav?.name ?? "it"} yours?</h2>
+            <p className="muted">Pick how far you&apos;d like us to take it. Secure checkout; hosted plans can be canceled anytime.</p>
+            <div className="tiers">
+              {tiers.map((t) => {
+                const p = cfg.pricing[t.offer];
+                return (
+                  <form key={t.offer} action={checkoutAction.bind(null, token, t.offer)} className={`card tier ${t.offer === recommended ? "rec" : ""}`}>
+                    {t.offer === recommended && <span className="pill owner" style={{ alignSelf: "flex-start" }}>Recommended for you</span>}
+                    <h3 style={{ margin: 0 }}>{t.title}</h3>
+                    <p className="muted" style={{ margin: 0 }}>{t.blurb}</p>
+                    <p style={{ margin: "4px 0" }}><strong style={{ fontSize: 24 }}>{money(p.oneTimeCents)}</strong>{p.monthlyCents ? <> setup + {money(p.monthlyCents)}/month hosting</> : " one time"}</p>
+                    <ul>{t.includes.map((i) => <li key={i}>{i}</li>)}</ul>
+                    {t.addon && (
+                      <label className="addon"><input type="checkbox" name="addon" value={t.addon} /> {t.addonText}</label>
+                    )}
+                    <button className={t.offer === recommended ? "primary" : ""}>{t.cta}</button>
+                  </form>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
     </main>
   );
 }

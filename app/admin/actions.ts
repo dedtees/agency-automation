@@ -197,3 +197,12 @@ export async function revokeLinksAction(clientId: string) {
   await revokePortalLinks(db, clientId);
   revalidatePath(`/admin/clients/${clientId}`);
 }
+
+// ---- Sales ------------------------------------------------------------------------
+
+export async function launchOrderAction(orderId: string, clientId: string) {
+  const { launchOrder } = await import("@/services/orders");
+  await launchOrder(db, orderId);
+  await runDueJobs(db);
+  revalidatePath(`/admin/clients/${clientId}`);
+}

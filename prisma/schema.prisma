@@ -195,6 +195,8 @@ model Order {
   concept         Concept   @relation(fields: [conceptId], references: [id])
   /// enum: OfferKind
   offer           String
+  /// enum: AddonKind[]. Extras chosen at checkout (CARE_PLAN, INSTALL).
+  addons          String[]  @default([])
   /// enum: OrderStatus
   status          String    @default("PENDING")
   currency        String    @default("usd")

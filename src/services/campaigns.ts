@@ -14,7 +14,7 @@
 // (plus one-click List-Unsubscribe headers where the email provider allows).
 // The footer is added at send time, so editing a draft can't remove it.
 // Subjects describe what's actually in the email.
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { getConfig } from "../core/config";
 import type { Db } from "../core/db";
 import type { AuditReport } from "../research/audit";
@@ -25,8 +25,13 @@ type ClientRow = NonNullable<Awaited<ReturnType<Db["client"]["findUnique"]>>>;
 
 // ---- unsubscribe links ------------------------------------------------------
 
+/**
+ * Unsubscribe links must keep working (CAN-SPAM), so they never depend on a setting
+ * that might be missing: DOWNLOAD_SIGNING_SECRET when set, else a key derived from
+ * the database URL (secret, and stable for the life of the database).
+ */
 function secret() {
-  const s = getConfig().downloadSigningSecret;
+  const s = getConfig().downloadSigningSecret ?? (process.env.DATABASE_URL ? createHash("sha256").update(`unsubscribe:${process.env.DATABASE_URL}`).digest("hex") : undefined);
   if (!s) throw new Error("DOWNLOAD_SIGNING_SECRET is not set");
   return s;
 }

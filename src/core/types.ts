@@ -39,8 +39,17 @@ export const COMMERCIAL_KINDS: MessageKind[] = ["PORTAL_INVITE", "REMINDER", "FO
 export const MESSAGE_STATUSES = ["PENDING_APPROVAL", "APPROVED", "SENT", "FAILED", "REJECTED", "SUPPRESSED"] as const;
 export type MessageStatus = (typeof MESSAGE_STATUSES)[number];
 
-export const OFFER_KINDS = ["TEMPLATE_DOWNLOAD", "HOSTED_SITE"] as const;
+/**
+ * TEMPLATE_DOWNLOAD: the WordPress theme, theirs to install.
+ * HOSTED_SITE: done-for-you launch: we set up the domain, hosting and the site, monthly hosting after.
+ * CUSTOM_BUILD: we finish it properly (every change they asked for, extra pages, copy, photos, moving their old site), then launch and host it.
+ */
+export const OFFER_KINDS = ["TEMPLATE_DOWNLOAD", "HOSTED_SITE", "CUSTOM_BUILD"] as const;
 export type OfferKind = (typeof OFFER_KINDS)[number];
+
+/** CARE_PLAN: monthly updates, backups, security and small edits (hosted offers). INSTALL: we install the theme on their own hosting (template offer). */
+export const ADDON_KINDS = ["CARE_PLAN", "INSTALL"] as const;
+export type AddonKind = (typeof ADDON_KINDS)[number];
 
 export const ORDER_STATUSES = ["PENDING", "PAID", "FULFILLING", "FULFILLED", "CANCELED", "REFUNDED"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
