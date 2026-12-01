@@ -27,11 +27,11 @@ async function get(f: FetchLike, url: string) {
 async function homeCaptures(f: FetchLike, site: URL) {
   const q = `${WAYBACK}/cdx/search/cdx?url=${encodeURIComponent(site.host + site.pathname)}&output=json&fl=timestamp&filter=statuscode:200&limit=-8`;
   const r = await get(f, q);
-  if (r.status >= 400) return [];
+  if (r.status >= 400) throw new Error(`the archive's index answered ${r.status}`);
   try {
     const rows = JSON.parse(r.body || "[]") as string[][];
     return rows.slice(1).map((x) => x[0]).filter((s) => /^\d{14}$/.test(s)).reverse();
-  } catch { return []; }
+  } catch { throw new Error("the archive's index sent something unreadable"); }
 }
 
 /**
@@ -44,12 +44,16 @@ export async function readFromArchive(website: string, f: FetchLike = fetch, dea
   const site = new URL(website);
   if (site.pathname === "") site.pathname = "/";
   let home: { stamp: string; html: string } | undefined;
-  for (const stamp of await homeCaptures(f, site)) {
+  const captures = await homeCaptures(f, site);
+  for (const stamp of captures) {
     if (Date.now() > until) break;
     const r = await get(f, rawUrl(stamp, site.href)).catch(() => null);
     if (r && r.status < 400 && r.body.length > 500 && !isChallenge(200, r.body)) { home = { stamp: stampOf(r.url) ?? stamp, html: r.body }; break; }
   }
-  if (!home) return undefined;
+  if (!home) {
+    if (!captures.length) return undefined;
+    throw new Error(`none of the archive's ${captures.length} newest copies of the home page could be read`);
+  }
   const pages: Page[] = [{ url: site.href, html: home.html }];
   const snapshots = [rawUrl(home.stamp, site.href).replace("id_/", "/")];
   for (const u of pickLinks(site.href, home.html)) {

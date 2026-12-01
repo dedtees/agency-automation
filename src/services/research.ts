@@ -91,10 +91,11 @@ export async function researchClientSite(db: Db, clientId: string, opts: { pages
       const blocked = e instanceof SiteBlockedError;
       const reason = String(e?.message ?? e);
       await logEvent(db, clientId, blocked ? "RESEARCH_BLOCKED" : "RESEARCH_FAILED", { website: client.website, error: reason.slice(0, 300) }, actor);
-      const copy = await readFromArchive(client.website, f).catch(() => undefined);
+      let archiveError: string | undefined;
+      const copy = await readFromArchive(client.website, f).catch((err) => { archiveError = String(err?.message ?? err); return undefined; });
       if (!copy) {
-        await logEvent(db, clientId, "ARCHIVE_EMPTY", { website: client.website }, actor);
-        return { status: blocked ? ("blocked" as const) : ("failed" as const), reason: `${reason} The Internet Archive has no readable copy either.` };
+        await logEvent(db, clientId, "ARCHIVE_EMPTY", { website: client.website, error: archiveError?.slice(0, 300) }, actor);
+        return { status: blocked ? ("blocked" as const) : ("failed" as const), reason: `${reason} The Internet Archive has no readable copy either${archiveError ? ` (${archiveError})` : ""}.` };
       }
       pages = copy.pages;
       from = "archive";
@@ -193,13 +194,13 @@ export async function researchPendingClients(db: Db, limit = 5) {
     where: { website: { not: null }, events: { none: { type: "SITE_RESEARCHED" } } },
     orderBy: { createdAt: "desc" }, take: limit * 3, select: { id: true, businessName: true, profile: true },
   });
-  const out: { client: string; status: string; from?: string; pages?: number; archivedOn?: string; missing?: string[] }[] = [];
+  const out: { client: string; status: string; from?: string; pages?: number; archivedOn?: string; missing?: string[]; reason?: string }[] = [];
   for (const c of clients) {
     if (out.length >= limit) break;
     const p = parseProfile(c.profile);
     if (p && (!p.source || p.source.kind === "manual")) continue;
     const r: any = await researchClientSite(db, c.id, { actor: "deploy" }).catch((e) => ({ status: "failed", reason: String(e?.message ?? e) }));
-    out.push({ client: c.businessName, status: r.status, from: r.from, pages: r.pages, archivedOn: r.archivedOn, missing: r.missing });
+    out.push({ client: c.businessName, status: r.status, from: r.from, pages: r.pages, archivedOn: r.archivedOn, missing: r.missing, reason: r.reason?.slice(0, 400) });
   }
   return out;
 }
