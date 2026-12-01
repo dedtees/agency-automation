@@ -10,6 +10,7 @@ import { extractProfile, type Page } from "../research/extract";
 import { imageUrl, readFromArchive } from "../research/archive";
 import { lookupPlace } from "../research/places";
 import { getConfig } from "../core/config";
+import { parse } from "node-html-parser";
 import type { ClientProfile } from "../research/profile";
 
 export async function recordAudit(db: Db, clientId: string, report: AuditReport) {
@@ -47,6 +48,19 @@ export function normalizeWebsite(raw: string) {
  * written from their own offer and wording. Changes no pipeline stage. An
  * unreachable site is logged, not thrown: the URL is still saved.
  */
+/** A short outline of pages we read (title, headings, menu), for working out why extraction missed something. */
+export function outlinePages(pages: Page[]) {
+  return pages.map((p) => {
+    const root = parse(p.html);
+    const txt = (e: any) => e.textContent.replace(/\s+/g, " ").trim().slice(0, 60);
+    return {
+      url: p.url, bytes: p.html.length, title: txt(root.querySelector("title") ?? { textContent: "" }),
+      headings: root.querySelectorAll("h1,h2,h3").slice(0, 25).map((h) => `${h.tagName}:${txt(h)}`),
+      links: [...new Set(root.querySelectorAll("a[href]").map((a) => `${txt(a)}=${a.getAttribute("href")}`))].slice(0, 60),
+    };
+  });
+}
+
 type FactSource = "site" | "archive" | "upload" | "google";
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -137,13 +151,19 @@ export async function researchClientSite(db: Db, clientId: string, opts: { pages
   // Their own words from the latest audit win over what the extractor guessed.
   const audit = await db.siteAudit.findFirst({ where: { clientId }, orderBy: { createdAt: "desc" } });
   const voice = (audit?.report as AuditReport | undefined)?.voice;
-  const parsed = ClientProfileSchema.parse({
+  const result = ClientProfileSchema.safeParse({
     ...profile,
     voice: { ...profile.voice, ...voice },
     hours, facts, googlePlaceId,
     source: { kind: from === "site" ? "crawl" : from, url: client.website ?? pages[0].url, pages: sourceUrls, at },
     toConfirm,
   });
+  if (!result.success) {
+    const what = result.error.issues.map((i) => i.path.join(".")).join(", ");
+    await logEvent(db, clientId, "RESEARCH_FAILED", { website: client.website, from, error: `Read ${pages.length} pages from ${from} but couldn't find: ${what}` }, actor);
+    return { status: "failed" as const, from, reason: `Read ${pages.length} pages (${from}) but couldn't find: ${what}`, outline: outlinePages(pages) };
+  }
+  const parsed = result.data;
   await db.client.update({ where: { id: clientId }, data: { profile: parsed as any } });
   const sources = [...new Set(Object.values(facts).map((x) => x.source))];
   await logEvent(db, clientId, "SITE_RESEARCHED", { pages: pages.length, found, missing, from, sources, archivedOn, uploaded: from === "upload" }, actor);
@@ -201,6 +221,7 @@ export async function researchPendingClients(db: Db, limit = 5) {
     if (p && (!p.source || p.source.kind === "manual")) continue;
     const r: any = await researchClientSite(db, c.id, { actor: "deploy" }).catch((e) => ({ status: "failed", reason: String(e?.message ?? e) }));
     out.push({ client: c.businessName, status: r.status, from: r.from, pages: r.pages, archivedOn: r.archivedOn, missing: r.missing, reason: r.reason?.slice(0, 400) });
+    if (r.outline) for (const o of r.outline) console.log(`[research:outline] ${JSON.stringify(o)}`);
   }
   return out;
 }
