@@ -131,7 +131,7 @@ export function renderMainStreet(c: SiteContent) {
 <header><div class="wrap">
   <a class="logo" href="#top" id="top"><span class="sq" aria-hidden="true">${esc(ini)}</span><span><b>${t(c.name)}</b><span>${t(c.descriptor)}</span></span></a>
   <nav aria-label="Main">
-    ${c.services.length ? `<a href="#services">${t(W.services)}</a>` : ""}${c.team.length ? `<a href="#team">${t(W.team)}</a>` : ""}${stories.length ? `<a href="#stories">Testimonials</a>` : ""}<a href="#contact">${t(W.contact)}</a>
+    ${c.services.length ? `<a href="#services">${t(W.services)}</a>` : ""}${c.team.length ? `<a href="#team">${t(W.team)}</a>` : ""}${stories.length ? `<a href="#stories">Testimonials</a>` : ""}${c.offer.cta === W.contact ? "" : `<a href="#contact">${t(W.contact)}</a>`}
     <a class="btn" href="#contact">${t(c.offer.cta)}</a>
   </nav>
 </div></header>
@@ -143,7 +143,7 @@ export function renderMainStreet(c: SiteContent) {
       <div class="kicker">${t(kicker)}</div>
       <h1>${t(h1)}</h1>
       ${lede ? `<p>${t(lede)}</p>` : ""}
-      ${c.services.length ? `<div class="need"><h2>What do you need help with?</h2><div class="chips">${c.services.slice(0, 8).map((s) => `<a href="#contact">${t(s.name)}</a>`).join("")}</div></div>` : ""}
+      ${c.services.length ? `<div class="need"><h2>${c.law ? "What do you need help with?" : "Find what you need"}</h2><div class="chips">${c.services.slice(0, 8).map((s) => `<a href="#contact">${t(s.name)}</a>`).join("")}</div></div>` : ""}
     </div>
     ${c.phone ? `<aside class="side"><div class="kicker">${t(c.offer.has ? c.offer.label : "Call us")}</div><a class="tel" href="${c.phone.href}">${t(c.phone.display)}</a><p>Call or send us a note.${c.spanish ? " Se habla español." : ""}</p></aside>` : ""}
   </div>

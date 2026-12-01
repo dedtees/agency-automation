@@ -45,7 +45,17 @@ export const ClientProfileSchema = z.object({
   /** Their own photos (office, building, town, work), best first. Absolute URLs or repo-relative paths. */
   photos: z.array(z.object({ src: z.string(), alt: z.string().default(""), width: z.number().optional(), height: z.number().optional() })).default([]),
   /** Where this profile came from: written by hand, or read off their site by the engine. */
-  source: z.object({ kind: z.enum(["manual", "crawl", "crawl+claude"]), url: z.string().optional(), pages: z.array(z.string()).default([]), at: z.string().optional() }).optional(),
+  source: z.object({ kind: z.enum(["manual", "crawl", "crawl+claude", "archive", "upload"]), url: z.string().optional(), pages: z.array(z.string()).default([]), at: z.string().optional(), v: z.number().optional() }).optional(),
+  /** Opening hours, one line per day ("Monday: 9:00 AM – 5:00 PM"). */
+  hours: z.array(z.string()).default([]),
+  /**
+   * Where each fact came from: their live site, the Internet Archive's copy of it,
+   * pages the owner uploaded, or their Google Business Profile. Keyed by fact
+   * (phone, address, services, team, ...).
+   */
+  facts: z.record(z.object({ source: z.enum(["site", "archive", "upload", "google"]), url: z.string().optional(), at: z.string().optional() })).default({}),
+  /** Their Google Places ID, the one piece of Places data Google lets us keep. */
+  googlePlaceId: z.string().optional(),
   /** Things the client should confirm before launch (conflicting facts found during research). */
   toConfirm: z.array(z.string()).default([]),
   /** Repo-relative folder with a full site build (content.json + assets/), e.g. case-studies/<slug>/site. */
