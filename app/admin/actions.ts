@@ -11,6 +11,7 @@ import { transition } from "@/pipeline/engine";
 import { createPortalLink } from "@/services/portal";
 import { SAMPLE_DISCORD_CSV, SAMPLE_QUICKBOOKS_CSV } from "@/samples";
 import { caseStudyDir, runCaseStudy } from "@/services/caseStudy";
+import { normalizeWebsite, setClientWebsite } from "@/services/research";
 
 export async function importFileAction(form: FormData) {
   const file = form.get("file") as File | null;
@@ -21,9 +22,24 @@ export async function importFileAction(form: FormData) {
 }
 
 export async function addClientAction(form: FormData) {
-  const rec = Object.fromEntries([...form.entries()].filter(([, v]) => String(v).trim()).map(([k, v]) => [k, String(v).trim()]));
+  const { website, ...rec } = Object.fromEntries([...form.entries()].filter(([k, v]) => !k.startsWith("$") && String(v).trim()).map(([k, v]) => [k, String(v).trim()]));
+  if (website) normalizeWebsite(website); // reject a typo before anything is saved
   await runImport(db, "manual", { records: [rec] });
+  if (website) {
+    // The record the import just created or matched (by email, else by name).
+    const client = await db.client.findFirst({
+      where: rec.email ? { email: rec.email } : { businessName: { equals: rec.businessName, mode: "insensitive" } },
+      orderBy: { updatedAt: "desc" },
+    });
+    if (client) await setClientWebsite(db, client.id, website);
+  }
   revalidatePath("/admin");
+}
+
+/** Saves (or corrects) the client's current website and re-audits it. Leaves the stage alone. */
+export async function setWebsiteAction(clientId: string, form: FormData) {
+  await setClientWebsite(db, clientId, String(form.get("website") ?? ""));
+  revalidatePath(`/admin/clients/${clientId}`);
 }
 
 export async function requestConceptsAction(clientId: string) {

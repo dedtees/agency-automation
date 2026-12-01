@@ -63,7 +63,7 @@ const UA = "Mozilla/5.0 (compatible; SiteAudit/1.0)";
 
 async function get(f: FetchLike, url: string, max = 400_000): Promise<HttpResult | null> {
   try {
-    const r = await f(url, { headers: { "user-agent": UA }, redirect: "follow" });
+    const r = await f(url, { headers: { "user-agent": UA }, redirect: "follow", signal: AbortSignal.timeout(8_000) });
     const headers: Record<string, string> = {};
     r.headers.forEach((v, k) => (headers[k.toLowerCase()] = v));
     return { status: r.status, headers, body: (await r.text()).slice(0, max) };

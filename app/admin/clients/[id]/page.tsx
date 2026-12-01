@@ -5,7 +5,10 @@ import { themeSlug } from "@/integrations/templates/wp/theme";
 import { findSiteDir } from "@/research/previews";
 import { portalUrlFrom } from "@/services/caseStudy";
 import { feedbackSummary } from "@/services/portal";
-import { approveConceptsAction, holdClientAction, requestConceptsAction, viewAsClientAction } from "../../actions";
+import { approveConceptsAction, holdClientAction, requestConceptsAction, setWebsiteAction, viewAsClientAction } from "../../actions";
+
+// Saving the website audits it during the request.
+export const maxDuration = 60;
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -31,6 +34,20 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       <p><Link href="/admin">← Clients</Link></p>
       <h1>{client.businessName} <span className="pill">{client.stage}</span></h1>
       <p className="muted">{[client.contactName, client.email, client.phone, client.industry, [client.city, client.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p>
+
+      <form action={setWebsiteAction.bind(null, id)} className="card" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <label htmlFor="website"><strong>Current website</strong></label>
+        <input id="website" name="website" inputMode="url" defaultValue={client.website ?? ""} placeholder="theirfirm.com" style={{ minWidth: 260 }} required />
+        <button>{client.website ? "Save and re-audit" : "Save and audit"}</button>
+        {client.website && <a href={client.website.startsWith("http") ? client.website : `https://${client.website}`} target="_blank" rel="noreferrer">Open</a>}
+        {(() => {
+          const v: any = (client.audits[0]?.report as any)?.voice;
+          const failed = client.events.find((e) => e.type === "SITE_AUDIT_FAILED" || e.type === "SITE_AUDITED");
+          if (failed?.type === "SITE_AUDIT_FAILED") return <span className="muted" style={{ width: "100%" }}>Couldn't reach the site on the last try: {String((failed.data as any)?.error ?? "")}</span>;
+          if (!client.audits[0]) return <span className="muted" style={{ width: "100%" }}>Not audited yet. Concepts will use plain wording until it is.</span>;
+          return <span className="muted" style={{ width: "100%" }}>{v?.offerCta || v?.offer ? <>Their lead offer: <strong>{v.offerCta ?? v.offer}</strong>{v.headline ? <> · headline: “{v.headline}”</> : null}. Concepts lead with it.</> : "No lead offer found on their site; concepts use plain wording."}</span>;
+        })()}
+      </form>
 
       <div className="card" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {["NEW", "CONCEPTS_IN_REVIEW", "READY_TO_INVITE"].includes(client.stage) && (

@@ -2,13 +2,16 @@ import { getConfig } from "../core/config";
 import type { Db } from "../core/db";
 import { providers } from "../integrations/registry";
 import { logEvent, transition } from "../pipeline/engine";
+import type { SiteVoice } from "../research/voice";
 
 /** Generate concepts for a client (run by the worker via the GENERATE_CONCEPTS job). */
 export async function generateConcepts(db: Db, clientId: string, generator?: string) {
   const client = await db.client.findUniqueOrThrow({ where: { id: clientId } });
   const gen = providers.concepts(generator);
   const builder = providers.templates();
-  const drafts = await gen.generate(client, getConfig().conceptsPerClient);
+  const audit = await db.siteAudit.findFirst({ where: { clientId }, orderBy: { createdAt: "desc" } });
+  const voice = (audit?.report as { voice?: SiteVoice } | undefined)?.voice;
+  const drafts = await gen.generate({ ...client, voice }, getConfig().conceptsPerClient);
 
   // Regeneration replaces earlier concepts. Approved ones are replaced too: this only
   // runs before the invite goes out (see REQUEST_CONCEPTS), so the client hasn't seen them.
