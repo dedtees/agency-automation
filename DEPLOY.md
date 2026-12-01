@@ -43,7 +43,7 @@ Then **Deployments** > latest > **Redeploy**. The build creates the database tab
 | `DOWNLOAD_SIGNING_SECRET` | Signing theme download links and unsubscribe links. Any long random string; required in production |
 | `EMAIL_PROVIDER` + its keys | Actually sending (`outlook` or `resend`); until then emails are only logged |
 | `PAYMENT_PROVIDER=stripe`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Real payments |
-| Optional: `PORTAL_LINK_DAYS` (21), `FOLLOW_UP_1_DAYS` (3), `FOLLOW_UP_2_DAYS` (7), `PRICE_TEMPLATE_CENTS`, `PRICE_SETUP_CENTS`, `PRICE_CUSTOM_CENTS`, `PRICE_MONTHLY_CENTS`, `PRICE_CARE_PLAN_CENTS`, `PRICE_INSTALL_CENTS` | Tuning |
+| Optional: `PORTAL_LINK_DAYS` (21), `FOLLOW_UP_1_DAYS` (3), `FOLLOW_UP_2_DAYS` (7), `PRICE_TEMPLATE_CENTS`, `PRICE_SETUP_CENTS`, `PRICE_CUSTOM_CENTS`, `PRICE_MONTHLY_CENTS`, `PRICE_CARE_PLAN_CENTS`, `PRICE_INSTALL_CENTS`, `PRICE_GOOGLE_PROFILE_CENTS`, `PRICE_SEO_CENTS` | Tuning |
 
 ## Later: turn on real services
 - **Outlook email:** register an app in Microsoft Entra with the Mail.Send application permission (steps at the top of `src/integrations/email/outlook.ts`), then set `EMAIL_PROVIDER=outlook`, `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `OUTLOOK_SENDER`.

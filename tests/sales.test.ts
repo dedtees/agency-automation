@@ -3,7 +3,7 @@ import { sentLog } from "../src/integrations/email/console";
 import { stripePayments } from "../src/integrations/payments/stripe";
 import { runDueJobs } from "../src/jobs/queue";
 import { approveConcepts, requestConcepts } from "../src/services/concepts";
-import { handlePaymentEvent, launchOrder, quote, startCheckout } from "../src/services/orders";
+import { FEATURES, addonsFor, handlePaymentEvent, launchOrder, quote, startCheckout } from "../src/services/orders";
 import { approveMessage } from "../src/services/outreach";
 import { chooseFavorite, loadPortal, submitFeedback } from "../src/services/portal";
 import { db, resetDb } from "./helpers";
@@ -47,6 +47,16 @@ describe("offers and add-ons", () => {
     expect(custom.lines.map((l) => l.name)).toEqual(["Custom build (setup)", "Hosting, domain and SSL"]);
   });
 
+  it("Google Business Profile and SEO go with every offer; the features list covers every offer", () => {
+    expect(quote("TEMPLATE_DOWNLOAD", ["GOOGLE_PROFILE", "SEO"])).toMatchObject({ addons: ["GOOGLE_PROFILE", "SEO"], oneTimeCents: 49_900 + 19_900 + 39_900, monthlyCents: null });
+    expect(quote("HOSTED_SITE", ["SEO", "CARE_PLAN"])).toMatchObject({ oneTimeCents: 99_900 + 39_900, monthlyCents: 4_900 + 7_900 });
+    expect(addonsFor("CUSTOM_BUILD")).toEqual(["CARE_PLAN", "GOOGLE_PROFILE", "SEO"]);
+    expect(addonsFor("TEMPLATE_DOWNLOAD")).toEqual(["INSTALL", "GOOGLE_PROFILE", "SEO"]);
+    for (const f of FEATURES) for (const [offer, c] of Object.entries(f.offers)) {
+      if (c.kind === "addon") expect(addonsFor(offer as any)).toContain(c.addon);
+    }
+  });
+
   it("Stripe gets one line per item, as a subscription when anything is monthly", async () => {
     let sent = new URLSearchParams();
     vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => { sent = new URLSearchParams(String(init.body)); return new Response(JSON.stringify({ id: "cs_1", url: "https://stripe.test/cs_1" })); });
@@ -69,6 +79,14 @@ describe("buying", () => {
     expect(o).toMatchObject({ status: "FULFILLED", addons: ["INSTALL"], oneTimeCents: 64_800, monthlyCents: null });
     expect(sentLog[0].text).toMatch(/Download your theme/);
     expect(sentLog[0].text).toMatch(/install it for you/);
+  });
+
+  it("launch + Google profile + SEO: the email says what happens with each", async () => {
+    const { token } = await readyToBuy();
+    const o = await buy(token, "HOSTED_SITE", ["GOOGLE_PROFILE", "SEO"]);
+    expect(o).toMatchObject({ status: "FULFILLED", oneTimeCents: 99_900 + 19_900 + 39_900 });
+    expect(sentLog[0].text).toMatch(/Google Business Profile: we'll set up/);
+    expect(sentLog[0].text).toMatch(/SEO optimization: we'll write/);
   });
 
   it("done-for-you launch + care plan: the site is provisioned and the care plan confirmed", async () => {

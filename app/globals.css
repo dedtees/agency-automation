@@ -40,3 +40,10 @@ button.tick.on.change { background: #b7791f; border-color: #b7791f; color: #fff;
 .tier ul { margin:4px 0; padding-left:18px; font-size:14px; flex:1; }
 .tier .addon { display:flex; gap:8px; align-items:flex-start; font-size:13px; background:#f6f8fb; border-radius:6px; padding:8px; }
 .tier .addon input { width:auto; margin-top:3px; }
+.tier .addons { display:flex; flex-direction:column; gap:6px; }
+.features-wrap { overflow-x:auto; }
+.features { width:100%; border-collapse:collapse; font-size:14px; min-width:560px; }
+.features th, .features td { text-align:left; padding:8px; border-bottom:1px solid #e6e9ef; vertical-align:top; }
+.features th.rec, .features td.rec { background:#f3f7ff; }
+.features .yes { color:#1a7f37; font-weight:600; }
+.features .opt { color:#7a5a00; }
