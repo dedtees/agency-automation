@@ -26,14 +26,16 @@ export async function GET(_req: Request, { params }: Params) {
     let res = await serveConceptSite(hit.concept, path, `/p/${token}/site/${conceptId}/`);
     if ((res.headers.get("content-type") ?? "").startsWith("text/html") && res.ok) {
       await db.portalAccess.update({ where: { id: hit.access.id }, data: { viewCount: { increment: 1 }, lastViewedAt: new Date() } });
-      // Review bars on each section (engine pages mark theirs with data-review), until they've bought.
+      // Review ticks on each section of every page, until they've bought (services/siteReview).
       const html = await res.text();
       const paid = await db.order.count({ where: { clientId: hit.access.clientId, status: { in: ["PAID", "FULFILLING", "FULFILLED"] } } });
-      if (!paid && html.includes("data-review=")) {
+      if (!paid && /<body[\s>]/i.test(html)) {
         const sections = await db.section.findMany({ where: { conceptId }, orderBy: { position: "asc" }, include: { feedback: { where: { clientId: hit.access.clientId } } } });
+        const targets = await db.feedback.findMany({ where: { clientId: hit.access.clientId, conceptId, sectionId: null, target: { not: null } } });
         const overlay = reviewOverlay({
-          endpoint: `/p/${token}/review`, conceptId,
+          endpoint: `/p/${token}/review`, conceptId, base: `/p/${token}/site/${conceptId}/`,
           sections: sections.map((s) => ({ kind: s.kind, title: s.title, verdict: s.feedback[0]?.verdict ?? null, comment: s.feedback[0]?.comment ?? null })),
+          targets: targets.map((t) => ({ target: t.target!, verdict: t.verdict, comment: t.comment })),
         });
         res = new Response(injectReview(html, overlay), { status: res.status, headers: res.headers });
       } else res = new Response(html, { status: res.status, headers: res.headers });

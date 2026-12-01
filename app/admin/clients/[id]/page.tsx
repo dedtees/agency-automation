@@ -212,6 +212,10 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                 <tr key={s.section}><td>{s.section}</td>
                   <td>{s.verdict === "APPROVED" ? <span style={{ color: "var(--ok)" }}>✓ Looks good</span> : s.verdict === "CHANGES" ? <span style={{ color: "var(--warn)" }}>✎ Needs changes</span> : s.rating ? `${s.rating}/5` : <span className="muted">not reviewed</span>}</td>
                   <td>{s.comment ?? ""}</td></tr>
+              ))}{c.site.map((s) => (
+                <tr key={s.section}><td>{s.section} <span className="muted">(on the site)</span></td>
+                  <td>{s.verdict === "APPROVED" ? <span style={{ color: "var(--ok)" }}>✓ Looks good</span> : s.verdict === "CHANGES" ? <span style={{ color: "var(--warn)" }}>✎ Needs changes</span> : <span className="muted">note</span>}</td>
+                  <td>{s.comment ?? ""}</td></tr>
               ))}</tbody></table>
             </div>
           ))}

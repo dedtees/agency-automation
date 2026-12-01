@@ -28,7 +28,7 @@ export default async function Portal({ params, searchParams }: { params: Promise
     throw e;
   }
   const cfg = getConfig();
-  const fb = (conceptId: string, sectionId: string | null) => client.feedback.find((f) => f.conceptId === conceptId && f.sectionId === sectionId);
+  const fb = (conceptId: string, sectionId: string | null) => client.feedback.find((f) => f.conceptId === conceptId && f.sectionId === sectionId && !f.target);
   const paidOrder = client.orders.find((o) => o.status !== "PENDING" && o.status !== "CANCELED");
 
   return (
