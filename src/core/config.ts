@@ -12,6 +12,10 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
       ?? (env.VERCEL_URL ? `https://${env.VERCEL_URL}` : "http://localhost:3000"),
     agencyName: env.AGENCY_NAME ?? "Your Agency",
     agencyFromEmail: env.AGENCY_FROM_EMAIL ?? "hello@example.com",
+    /** The agency's physical mailing address (a street address, PO box or registered mailbox). CAN-SPAM requires it in every marketing email; none are sent without it. */
+    agencyPostalAddress: env.AGENCY_POSTAL_ADDRESS?.trim() || undefined,
+    /** Days after the invite before follow-up 2 and follow-up 3 are drafted, when the client hasn't opened their link. */
+    followUpDays: [int(env.FOLLOW_UP_1_DAYS, 3), int(env.FOLLOW_UP_2_DAYS, 7)] as const,
 
     /** Eric must approve every outbound email before it sends. */
     outreachRequiresApproval: bool(env.OUTREACH_REQUIRES_APPROVAL, true),

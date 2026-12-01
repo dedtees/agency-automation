@@ -162,3 +162,24 @@ export async function rejectLeadAction(leadId: string) {
   await rejectLead(db, leadId);
   revalidatePath("/admin/leads");
 }
+
+// ---- Outreach -----------------------------------------------------------------
+
+/** Saves the client's email (leads from Google come without one) and drafts their invite for approval. */
+export async function draftInviteAction(clientId: string, form: FormData) {
+  const email = String(form.get("email") ?? "").trim();
+  if (email) await db.client.update({ where: { id: clientId }, data: { email } });
+  const { draftPortalInvite } = await import("@/services/outreach");
+  await draftPortalInvite(db, clientId);
+  revalidatePath(`/admin/clients/${clientId}`);
+  redirect("/admin/outbox");
+}
+
+/** A portal link to share by phone or text, for a client with no email. Counts as inviting them. */
+export async function shareLinkAction(clientId: string) {
+  const { token } = await createPortalLink(db, clientId);
+  const { logEvent } = await import("@/pipeline/engine");
+  await logEvent(db, clientId, "PORTAL_LINK_SHARED", undefined, "owner");
+  await transition(db, clientId, "INVITE_SENT", { actor: "owner", allowNoop: true });
+  redirect(`/admin/clients/${clientId}?link=${encodeURIComponent(token)}`);
+}

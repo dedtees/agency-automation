@@ -6,13 +6,15 @@ import { parseProfile } from "@/research/profile";
 import { conceptHasSite } from "@/services/siteExport";
 import { portalUrlFrom } from "@/services/caseStudy";
 import { feedbackSummary } from "@/services/portal";
-import { approveConceptsAction, holdClientAction, requestConceptsAction, researchSiteAction, setWebsiteAction, uploadSitePagesAction, viewAsClientAction } from "../../actions";
+import { getConfig } from "@/core/config";
+import { approveConceptsAction, draftInviteAction, shareLinkAction, holdClientAction, requestConceptsAction, researchSiteAction, setWebsiteAction, uploadSitePagesAction, viewAsClientAction } from "../../actions";
 
 // Saving the website audits it during the request.
 export const maxDuration = 60;
 
-export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ link?: string }> }) {
   const { id } = await params;
+  const { link } = await searchParams;
   const client = await db.client.findUnique({
     where: { id },
     include: {
@@ -33,7 +35,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <p><Link href="/admin">← Clients</Link></p>
-      <h1>{client.businessName} <span className="pill">{client.stage}</span></h1>
+      <h1>{client.businessName} <span className="pill">{client.stage}</span>{client.unsubscribedAt && <> <span className="pill owner">unsubscribed {client.unsubscribedAt.toISOString().slice(0, 10)}</span></>}</h1>
       <p className="muted">{[client.contactName, client.email, client.phone, client.industry, [client.city, client.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p>
 
       <form action={setWebsiteAction.bind(null, id)} className="card" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -117,6 +119,28 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               <a key={c.id} className="btn primary" href={`/admin/site/${c.id}/`} target="_blank">Open {c.name} website</a>
             ))}
           </p>
+        </div>
+      )}
+
+      {link && (
+        <div className="card" style={{ borderColor: "var(--ok)" }}>
+          <h3 style={{ marginTop: 0 }}>Portal link to share</h3>
+          <p><a href={`/p/${link}`} target="_blank">{`${getConfig().appUrl}/p/${link}`}</a></p>
+          <p className="muted">Text it or read it out on the phone. It&apos;s private to {client.businessName} and expires in {getConfig().portalLinkDays} days. Copy it now: it isn&apos;t shown again.</p>
+        </div>
+      )}
+
+      {["READY_TO_INVITE", "INVITED", "REVIEWING"].includes(client.stage) && !client.messages.some((m) => m.kind === "PORTAL_INVITE" && ["PENDING_APPROVAL", "APPROVED", "SENT"].includes(m.status)) && !client.unsubscribedAt && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Invite them to see their designs</h3>
+          {!client.email && <p className="muted">No email on file{client.phone ? <>. Call them at <a href={`tel:${client.phone}`}>{client.phone}</a></> : ""}: &ldquo;Hi, this is {getConfig().agencyName}. We noticed {client.businessName} doesn&apos;t have a website, so we designed a few options for you, free to look at. Can I text or email you the private link?&rdquo;</p>}
+          <div className="form-row">
+            <form action={draftInviteAction.bind(null, id)} className="form-row">
+              {!client.email && <input name="email" type="email" placeholder="Their email" required style={{ width: 240 }} />}
+              <button className="primary">Draft invite email</button>
+            </form>
+            <form action={shareLinkAction.bind(null, id)}><button>Get a link to text them</button></form>
+          </div>
         </div>
       )}
 

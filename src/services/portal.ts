@@ -7,9 +7,9 @@ import { logEvent, transition } from "../pipeline/engine";
 
 const hash = (t: string) => createHash("sha256").update(t).digest("hex");
 
-export async function createPortalLink(db: Db, clientId: string) {
+export async function createPortalLink(db: Db, clientId: string, opts: { expiresAt?: Date } = {}) {
   const token = randomBytes(24).toString("base64url");
-  const expiresAt = new Date(Date.now() + getConfig().portalLinkDays * 86_400_000);
+  const expiresAt = opts.expiresAt ?? new Date(Date.now() + getConfig().portalLinkDays * 86_400_000);
   await db.portalAccess.create({ data: { clientId, tokenHash: hash(token), expiresAt } });
   return { token, url: `${getConfig().appUrl}/p/${token}`, expiresAt };
 }

@@ -32,8 +32,11 @@ export type ConceptStatus = (typeof CONCEPT_STATUSES)[number];
 
 export const MESSAGE_KINDS = ["PORTAL_INVITE", "REMINDER", "FOLLOW_UP", "RECEIPT", "DELIVERY"] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
+/** Marketing email: needs the agency's postal address and an unsubscribe link (CAN-SPAM), and is never sent to someone who unsubscribed. */
+export const COMMERCIAL_KINDS: MessageKind[] = ["PORTAL_INVITE", "REMINDER", "FOLLOW_UP"];
 
-export const MESSAGE_STATUSES = ["PENDING_APPROVAL", "APPROVED", "SENT", "FAILED", "REJECTED"] as const;
+/** SUPPRESSED: approved, but the client unsubscribed before it went out, so it was never sent. */
+export const MESSAGE_STATUSES = ["PENDING_APPROVAL", "APPROVED", "SENT", "FAILED", "REJECTED", "SUPPRESSED"] as const;
 export type MessageStatus = (typeof MESSAGE_STATUSES)[number];
 
 export const OFFER_KINDS = ["TEMPLATE_DOWNLOAD", "HOSTED_SITE"] as const;

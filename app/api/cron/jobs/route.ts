@@ -6,6 +6,7 @@ import { getConfig } from "@/core/config";
 import { db } from "@/core/db";
 import { runDueJobs } from "@/jobs/queue";
 import { expireStaleLeads } from "@/services/leads";
+import { draftDueFollowUps } from "@/services/campaigns";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -17,5 +18,6 @@ export async function GET(req: Request) {
   }
   const ran = await runDueJobs(db);
   const expiredLeads = await expireStaleLeads(db);
-  return NextResponse.json({ ran, expiredLeads });
+  const followUps = await draftDueFollowUps(db); // drafts only; each waits in the Outbox for approval
+  return NextResponse.json({ ran, expiredLeads, followUps });
 }

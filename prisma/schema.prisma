@@ -15,7 +15,7 @@ datasource db {
 }
 
 model Client {
-  id                String   @id @default(cuid())
+  id                String    @id @default(cuid())
   businessName      String
   contactName       String?
   email             String?
@@ -26,12 +26,14 @@ model Client {
   state             String?
   notes             String?
   /// enum: PipelineStage
-  stage             String   @default("NEW")
+  stage             String    @default("NEW")
   favoriteConceptId String?
+  /// Set when they click Unsubscribe in any of our emails. No marketing email is ever sent after this.
+  unsubscribedAt    DateTime?
   /// Researched facts about the business (src/research/profile.ts). Concepts are written from this.
   profile           Json?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   sources  ClientSource[]
   concepts Concept[]
@@ -168,6 +170,8 @@ model OutboundMessage {
   body              String
   /// enum: MessageStatus
   status            String    @default("PENDING_APPROVAL")
+  /// Position in the outreach sequence: 1 = the invite, 2 and 3 = follow-ups (services/campaigns.ts).
+  step              Int?
   approvedBy        String?
   approvedAt        DateTime?
   sentAt            DateTime?

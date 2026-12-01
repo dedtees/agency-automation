@@ -8,7 +8,7 @@ export default defineConfig({
   test: {
     environment: "node",
     globalSetup: "./tests/globalSetup.ts",
-    env: { DATABASE_URL: testDb, DIRECT_URL: testDb, NODE_ENV: "test", APP_URL: "http://localhost:3000" },
+    env: { DATABASE_URL: testDb, DIRECT_URL: testDb, NODE_ENV: "test", APP_URL: "http://localhost:3000", AGENCY_POSTAL_ADDRESS: "100 Main Street, Somerville, NJ 08876" },
     fileParallelism: false,
   },
 });
