@@ -146,3 +146,15 @@ describe("an association rather than a firm", () => {
     }
   });
 });
+
+describe("people pages one level down", () => {
+  it("follows About › Executive Committee, and doesn't take a menu item for a person", async () => {
+    const { secondHop } = await import("../src/research/crawl");
+    const { extractProfile } = await import("../src/research/extract");
+    const about = `<html><body><ul><li><a href="/page/177">Executive Committee</a></li><li><a href="/page/29">Photo Gallery</a></li><li><a href="/page/BoardofTrustees">Board of Trustees</a></li></ul></body></html>`;
+    expect(secondHop("https://ecba.example/", [{ url: "https://ecba.example/", html: "" }, { url: "https://ecba.example/page/About", html: about }]))
+      .toEqual(["https://ecba.example/page/177", "https://ecba.example/page/BoardofTrustees"]);
+    const card = `<html><body><div><img src="/dues.jpg" alt=""><p>Membership Dues Renewal</p></div></body></html>`;
+    expect(extractProfile([{ url: "https://ecba.example/", html: card }]).profile.team).toEqual([]);
+  });
+});

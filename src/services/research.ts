@@ -61,6 +61,9 @@ export function outlinePages(pages: Page[]) {
   });
 }
 
+/** Bump when the reader improves, so deploys re-read profiles an older reader wrote. */
+export const RESEARCH_VERSION = 2;
+
 type FactSource = "site" | "archive" | "upload" | "google";
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -155,7 +158,7 @@ export async function researchClientSite(db: Db, clientId: string, opts: { pages
     ...profile,
     voice: { ...profile.voice, ...voice },
     hours, facts, googlePlaceId,
-    source: { kind: from === "site" ? "crawl" : from, url: client.website ?? pages[0].url, pages: sourceUrls, at },
+    source: { kind: from === "site" ? "crawl" : from, url: client.website ?? pages[0].url, pages: sourceUrls, at, v: RESEARCH_VERSION },
     toConfirm,
   });
   if (!result.success) {
@@ -210,9 +213,16 @@ export async function requestAudit(db: Db, clientId: string) {
  * profiles are left alone. Never throws.
  */
 export async function researchPendingClients(db: Db, limit = 5) {
-  const clients = await db.client.findMany({
-    where: { website: { not: null }, events: { none: { type: "SITE_RESEARCHED" } } },
-    orderBy: { createdAt: "desc" }, take: limit * 3, select: { id: true, businessName: true, profile: true },
+  const all = await db.client.findMany({
+    where: { website: { not: null } },
+    orderBy: { createdAt: "desc" }, take: 200,
+    select: { id: true, businessName: true, profile: true, events: { where: { type: "SITE_RESEARCHED" }, take: 1, select: { id: true } } },
+  });
+  // Never read, or read by an older version of the reader (uploads are kept: we can't re-read those).
+  const clients = all.filter((c) => {
+    const p = parseProfile(c.profile);
+    if (!p) return !c.events.length || c.profile == null;
+    return p.source && ["crawl", "archive"].includes(p.source.kind) && (p.source.v ?? 1) < RESEARCH_VERSION;
   });
   const out: { client: string; status: string; from?: string; pages?: number; archivedOn?: string; missing?: string[]; reason?: string }[] = [];
   for (const c of clients) {
@@ -223,6 +233,7 @@ export async function researchPendingClients(db: Db, limit = 5) {
     out.push({ client: c.businessName, status: r.status, from: r.from, pages: r.pages, archivedOn: r.archivedOn, missing: r.missing, reason: r.reason?.slice(0, 400) });
     if (r.status === "researched") {
       const p = parseProfile((await db.client.findUnique({ where: { id: c.id }, select: { profile: true } }))?.profile);
+      if (p) console.log(`[research:profile-json] ${JSON.stringify(p)}`);
       if (p) console.log(`[research:profile] ${JSON.stringify({ name: p.shortName, industry: p.industry, phone: p.phone, city: p.address.city, offerings: p.serviceGroups.flatMap((g) => g.groups.map((x) => x.name)), team: p.team.map((m) => `${m.name} (${m.role})`).slice(0, 12), testimonials: p.testimonials.length, photos: p.photos.length, logo: p.brand?.logo, color: p.brand?.color, headline: p.tagline ?? p.voice?.headline, about: p.about[0]?.slice(0, 160), toConfirm: p.toConfirm })}`);
     }
     if (r.outline) for (const o of r.outline) console.log(`[research:outline] ${JSON.stringify(o)}`);

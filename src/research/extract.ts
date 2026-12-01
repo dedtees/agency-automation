@@ -44,7 +44,7 @@ const typeOf = (x: any) => [].concat(x?.["@type"] ?? []).join(" ");
 const ROLE = /\b(managing partner|founding partner|senior partner|name partner|partner|of counsel|senior associate|associate|counsel|attorney|lawyer|paralegal|legal assistant|office manager|owner|founder|co-founder|principal|president|president-elect|vice president|first vice president|second vice president|treasurer|secretary|trustee|chair|chairperson|co-chair|executive director|director|manager|dds|dmd|md|cpa|esq\.?)\b/i;
 const NAME = /^(?:(?:dr|mr|mrs|ms)\.?\s+)?[A-Z][a-zA-Z’'\-]+(?:\s+(?:[A-Z]\.|[A-Z][a-zA-Z’'\-]+|de|del|van|von|da|di|la|le)){1,4}(?:,?\s+(?:Jr\.?|Sr\.?|II|III|IV|Esq\.?))?$/;
 const NOT_NAME = /^(our|the|meet|contact|about|practice|areas?|read|learn|view|more|free|call|home|attorneys?|lawyers?|team|people|staff|services?|testimonials?|reviews?|results?|news|blog|privacy|terms|get|schedule|request|book)\b/i;
-const NOT_PERSON = /\b(we|you|your|our|for|with|and|the|of|law|legal|justice|group|firm|office|offices|results|free|consultation|injury|attorneys?|lawyers?|services?|center|county|court|street|avenue|new|jersey|york)\b/i;
+const NOT_PERSON = /\b(we|you|your|our|for|with|and|the|of|law|legal|justice|group|firm|office|offices|results|free|consultation|injury|attorneys?|lawyers?|services?|center|county|court|street|avenue|new|jersey|york|membership|members?|dues|renewal|newsletter|calendar|events?|programs?|forum|sponsors?|reception|annual|bar|association|committee|foundation|gallery|banking|photo|album|welcome)\b/i;
 export const looksLikeName = (s: string) => s.length <= 48 && NAME.test(s) && !NOT_NAME.test(s) && !NOT_PERSON.test(s.replace(/,?\s+(Jr|Sr|Esq)\.?$/i, "")) && !/\d/.test(s);
 
 function imgSrc(img: HTMLElement, base: string) {

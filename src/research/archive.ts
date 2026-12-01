@@ -4,7 +4,7 @@
 // the same key pages pickLinks would choose, as archived nearest to that date.
 // Nothing here touches the client's live site.
 import type { Page } from "./extract";
-import { isChallenge, pickLinks, RESEARCH_UA } from "./crawl";
+import { isChallenge, pickLinks, RESEARCH_UA, secondHop } from "./crawl";
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 const WAYBACK = "https://web.archive.org";
@@ -56,12 +56,16 @@ export async function readFromArchive(website: string, f: FetchLike = fetch, dea
   }
   const pages: Page[] = [{ url: site.href, html: home.html }];
   const snapshots = [rawUrl(home.stamp, site.href).replace("id_/", "/")];
-  for (const u of pickLinks(site.href, home.html)) {
-    if (Date.now() > until) break;
-    const r = await get(f, rawUrl(home.stamp, u)).catch(() => null);
-    if (!r || r.status >= 400 || isChallenge(200, r.body) || !/<html|<body/i.test(r.body)) continue;
-    pages.push({ url: u, html: r.body });
-    snapshots.push(r.url.replace("id_/", "/"));
-  }
+  const read = async (urls: string[]) => {
+    for (const u of urls) {
+      if (Date.now() > until) break;
+      const r = await get(f, rawUrl(home!.stamp, u)).catch(() => null);
+      if (!r || r.status >= 400 || isChallenge(200, r.body) || !/<html|<body/i.test(r.body)) continue;
+      pages.push({ url: u, html: r.body });
+      snapshots.push(r.url.replace("id_/", "/"));
+    }
+  };
+  await read(pickLinks(site.href, home.html));
+  await read(secondHop(site.href, pages));
   return { pages, snapshots, capturedAt: stampDate(home.stamp) };
 }

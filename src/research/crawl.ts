@@ -78,6 +78,28 @@ export function robotsDisallows(txt: string) {
 }
 const allowed = (path: string, rules: string[]) => !rules.some((r) => path.startsWith(r.replace(/\*.*$/, "")));
 
+const PEOPLE = /attorney|lawyer|team|people|staff|professional|board|trustee|officer|leadership|executive/i;
+
+/**
+ * Pages about people that sit one level down (About › Executive Committee),
+ * read from the first round's pages. Only people pages, a few at most.
+ */
+export function secondHop(homeUrl: string, pages: { url: string; html: string }[], max = 3) {
+  const have = new Set(pages.map((p) => p.url.replace(/\/$/, "")));
+  const out: string[] = [];
+  for (const p of pages.slice(1)) {
+    for (const u of pickLinks(homeUrl, p.html, 30)) {
+      if (out.length >= max) return out;
+      const key = u.replace(/\/$/, "");
+      if (have.has(key)) continue;
+      const label = parse(p.html).querySelectorAll("a[href]").find((a) => { try { return new URL(a.getAttribute("href")!, homeUrl).href.replace(/\/$/, "") === key; } catch { return false; } })?.textContent ?? "";
+      if (!PEOPLE.test(new URL(u).pathname) && !PEOPLE.test(label)) continue;
+      have.add(key); out.push(u);
+    }
+  }
+  return out;
+}
+
 export async function crawlSite(url: string, f: FetchLike = fetch, pauseMs = PAUSE_MS): Promise<Page[]> {
   const robots = await get(f, new URL("/robots.txt", url).href).catch(() => null);
   const rules = robots && robots.status < 400 && !isChallenge(robots.status, robots.body) && /disallow|user-agent/i.test(robots.body) ? robotsDisallows(robots.body) : [];
@@ -87,6 +109,12 @@ export async function crawlSite(url: string, f: FetchLike = fetch, pauseMs = PAU
   if (home.status >= 400) throw new Error(`${url} answered ${home.status}`);
   const pages: Page[] = [{ url: home.url, html: home.body }];
   for (const u of pickLinks(home.url, home.body)) {
+    if (!allowed(new URL(u).pathname, rules)) continue;
+    await new Promise((r) => setTimeout(r, pauseMs));
+    const p = await get(f, u).catch(() => null);
+    if (p && p.status < 400 && /html/i.test(p.type || "text/html") && !isChallenge(p.status, p.body)) pages.push({ url: p.url, html: p.body });
+  }
+  for (const u of secondHop(home.url, pages)) {
     if (!allowed(new URL(u).pathname, rules)) continue;
     await new Promise((r) => setTimeout(r, pauseMs));
     const p = await get(f, u).catch(() => null);
