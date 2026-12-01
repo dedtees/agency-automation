@@ -8,7 +8,11 @@ import { conceptHasSite, conceptSiteIsEngine } from "@/services/siteExport";
 import { loadPortal, PortalAccessError } from "@/services/portal";
 import { SectionPreview } from "../../components/SectionPreview";
 import { checkoutAction, favoriteAction } from "./actions";
+import type { AddonKind, OfferKind } from "@/core/types";
+import { audienceOf } from "@/services/campaigns";
 import { SectionFeedback } from "./SectionFeedback";
+import { PreviewGuard } from "./PreviewGuard";
+import { GUARD_SCRIPT, watermarkBackground, watermarkCode } from "@/services/protect";
 
 export const dynamic = "force-dynamic";
 const money = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 0 })}`;
@@ -28,15 +32,28 @@ export default async function Portal({ params, searchParams }: { params: Promise
 
   return (
     <main>
+      <PreviewGuard background={watermarkBackground({ business: client.businessName, agency: cfg.agencyName, code: watermarkCode(client.access.id) })}
+        label={`PREVIEW · ${client.businessName} · ${watermarkCode(client.access.id)}`} script={GUARD_SCRIPT} />
       {preview === "1" && <div className="card" style={{ borderColor: "var(--warn)" }}>Owner preview. This is what the client sees; ratings you leave here are saved as theirs.</div>}
       <h1>Website concepts for {client.businessName}</h1>
       {paid && <div className="card" style={{ borderColor: "var(--ok)" }}>Thanks! Your payment is being confirmed. We'll email you shortly.</div>}
-      <p className="muted">Rate each section, tell us what you'd change, and mark your favorite. Your notes save automatically.</p>
+      <p className="muted">Tick each section: ✓ if it looks good, ✎ if you&apos;d change something (and tell us what). Then mark your favorite. Everything saves as you go, and you can also tick sections right on each website.</p>
+      {!paidOrder && (
+        <p className="muted" style={{ fontSize: 13 }}>
+          A private preview for {client.businessName}, open until {client.access.expiresAt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" })}. The designs are {cfg.agencyName}&apos;s work, shared with you to choose from; the website files are yours once you buy.
+        </p>
+      )}
 
       {client.concepts.map((c) => (
         <section key={c.id} className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <div><h2 style={{ margin: 0 }}>{c.name}</h2><span className="muted">{c.styleDirection}</span></div>
+            <div><h2 style={{ margin: 0 }}>{c.name}</h2><span className="muted">{c.styleDirection}</span>
+              {(() => {
+                const done = c.sections.filter((s) => fb(c.id, s.id)?.verdict);
+                const changes = done.filter((s) => fb(c.id, s.id)?.verdict === "CHANGES").length;
+                return <div className="progress">{done.length} of {c.sections.length} sections reviewed{changes ? ` · ${changes} to change` : ""}</div>;
+              })()}
+            </div>
             {client.favoriteConceptId === c.id
               ? <span className="pill owner">★ Your favorite</span>
               : <form action={favoriteAction.bind(null, token, c.id)}><button>Make this my favorite</button></form>}
@@ -51,7 +68,7 @@ export default async function Portal({ params, searchParams }: { params: Promise
               ) : (
                 <div>
                   <strong>See your home page in this style</strong>
-                  <div className="muted" style={{ fontSize: 13 }}>The full home page with your attorneys, results and photos. Open it on your laptop or phone.</div>
+                  <div className="muted" style={{ fontSize: 13 }}>The full home page, with your own details. Open it on your laptop or phone, and tick each part right on the page.</div>
                 </div>
               )}
               <a className="btn primary" href={`/p/${token}/site/${c.id}/`} target="_blank" rel="noopener">Open the website</a>
@@ -80,33 +97,54 @@ export default async function Portal({ params, searchParams }: { params: Promise
             return (
               <div key={s.id} id={`${c.id}-${s.previewAnchor}`}>
                 <SectionPreview kind={s.kind} title={s.title} content={s.content} palette={c.palette as any} />
-                <SectionFeedback token={token} conceptId={c.id} sectionId={s.id} rating={f?.rating ?? null} comment={f?.comment ?? null} />
+                <SectionFeedback token={token} conceptId={c.id} sectionId={s.id} verdict={(f?.verdict as any) ?? null} comment={f?.comment ?? null} label={s.title} />
               </div>
             );
           })}
-          <SectionFeedback token={token} conceptId={c.id} sectionId={null} rating={fb(c.id, null)?.rating ?? null} comment={fb(c.id, null)?.comment ?? null} label="Overall" />
+          <SectionFeedback token={token} conceptId={c.id} sectionId={null} verdict={(fb(c.id, null)?.verdict as any) ?? null} comment={fb(c.id, null)?.comment ?? null} label="Overall" />
         </section>
       ))}
 
-      {client.favoriteConceptId && !paidOrder && (
-        <section className="card">
-          <h2>Ready to go?</h2>
-          <div className="grid">
-            <form action={checkoutAction.bind(null, token, "TEMPLATE_DOWNLOAD")} className="card">
-              <h3>WordPress template</h3>
-              <p>Download the theme and install it on your own WordPress site.</p>
-              <p><strong>{money(cfg.pricing.TEMPLATE_DOWNLOAD.oneTimeCents)}</strong> one time</p>
-              <button className="primary">Buy template</button>
-            </form>
-            <form action={checkoutAction.bind(null, token, "HOSTED_SITE")} className="card">
-              <h3>We build & host it</h3>
-              <p>We set up the site on WordPress, host it, and keep it updated.</p>
-              <p><strong>{money(cfg.pricing.HOSTED_SITE.oneTimeCents)}</strong> setup + <strong>{money(cfg.pricing.HOSTED_SITE.monthlyCents!)}</strong>/month</p>
-              <button className="primary">Get started</button>
-            </form>
-          </div>
-        </section>
-      )}
+      {client.favoriteConceptId && !paidOrder && (() => {
+        const fav = client.concepts.find((c) => c.id === client.favoriteConceptId);
+        const changes = client.feedback.filter((f) => f.conceptId === client.favoriteConceptId && f.verdict === "CHANGES").length;
+        const recommended: OfferKind = audienceOf(client) === "has-website" ? "CUSTOM_BUILD" : "HOSTED_SITE";
+        const tiers: { offer: OfferKind; title: string; blurb: string; includes: string[]; addon?: AddonKind; addonText?: string; cta: string }[] = [
+          { offer: "TEMPLATE_DOWNLOAD", title: "The WordPress theme", blurb: "The design as a ready-to-install WordPress theme. You host and run it yourself.",
+            includes: [`The ${fav?.name ?? ""} theme, installable in minutes`, "Your details already filled in", "Works with any WordPress host"],
+            addon: "INSTALL", addonText: `We install it on your hosting for you (+${money(cfg.addons.INSTALL.oneTimeCents)})`, cta: "Buy the theme" },
+          { offer: "HOSTED_SITE", title: "Done-for-you launch", blurb: "We set up everything and put it live. You don't touch a thing.",
+            includes: ["Domain registered or connected", "Fast WordPress hosting with SSL", "The site set up with your details", "Live in about a week"],
+            addon: "CARE_PLAN", addonText: `Care plan: updates, backups, security and small edits whenever you ask (+${money(cfg.addons.CARE_PLAN.monthlyCents)}/month)`, cta: "Launch my site" },
+          { offer: "CUSTOM_BUILD", title: "Custom build", blurb: "We take this design all the way: polished, complete and built around your business.",
+            includes: [changes ? `Every change you asked for (${changes} so far)` : "Every change you ask for", "Extra pages: services, about, contact, gallery", "Copy written and photos sourced with you", ...(recommended === "CUSTOM_BUILD" ? ["Your old site's content moved over"] : []), "Domain, hosting and launch included"],
+            addon: "CARE_PLAN", addonText: `Care plan: updates, backups, security and small edits whenever you ask (+${money(cfg.addons.CARE_PLAN.monthlyCents)}/month)`, cta: "Start my custom build" },
+        ];
+        return (
+          <section className="card" id="buy">
+            <h2 style={{ marginTop: 0 }}>Ready to make {fav?.name ?? "it"} yours?</h2>
+            <p className="muted">Pick how far you&apos;d like us to take it. Secure checkout; hosted plans can be canceled anytime.</p>
+            <div className="tiers">
+              {tiers.map((t) => {
+                const p = cfg.pricing[t.offer];
+                return (
+                  <form key={t.offer} action={checkoutAction.bind(null, token, t.offer)} className={`card tier ${t.offer === recommended ? "rec" : ""}`}>
+                    {t.offer === recommended && <span className="pill owner" style={{ alignSelf: "flex-start" }}>Recommended for you</span>}
+                    <h3 style={{ margin: 0 }}>{t.title}</h3>
+                    <p className="muted" style={{ margin: 0 }}>{t.blurb}</p>
+                    <p style={{ margin: "4px 0" }}><strong style={{ fontSize: 24 }}>{money(p.oneTimeCents)}</strong>{p.monthlyCents ? <> setup + {money(p.monthlyCents)}/month hosting</> : " one time"}</p>
+                    <ul>{t.includes.map((i) => <li key={i}>{i}</li>)}</ul>
+                    {t.addon && (
+                      <label className="addon"><input type="checkbox" name="addon" value={t.addon} /> {t.addonText}</label>
+                    )}
+                    <button className={t.offer === recommended ? "primary" : ""}>{t.cta}</button>
+                  </form>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
     </main>
   );
 }

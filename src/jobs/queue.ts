@@ -5,6 +5,7 @@ import { generateConcepts } from "../services/concepts";
 import { fulfillOrder } from "../services/orders";
 import { sendMessage } from "../services/outreach";
 import { auditClientSite } from "../services/research";
+import { runLeadSearch } from "../services/leads";
 import { providers } from "../integrations/registry";
 
 type Handler = (db: Db, payload: any) => Promise<void>;
@@ -14,6 +15,7 @@ export const handlers: Record<string, Handler> = {
   GENERATE_CONCEPTS: (db, p) => generateConcepts(db, p.clientId, p.generator),
   SEND_MESSAGE: (db, p) => sendMessage(db, p.messageId),
   FULFILL_ORDER: (db, p) => fulfillOrder(db, p.orderId),
+  RUN_LEAD_SEARCH: async (db, p) => { await runLeadSearch(db, p.searchId); },
   SUSPEND_SITE: async (db, p) => {
     const d = await db.deployment.findUniqueOrThrow({ where: { orderId: p.orderId } });
     if (d.externalId) await providers.hosting().suspend(d.externalId);

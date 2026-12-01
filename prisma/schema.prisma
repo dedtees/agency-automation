@@ -15,32 +15,35 @@ datasource db {
 }
 
 model Client {
-  id           String   @id @default(cuid())
-  businessName String
-  contactName  String?
-  email        String?
-  phone        String?
-  website      String?
-  industry     String?
-  city         String?
-  state        String?
-  notes        String?
+  id                String    @id @default(cuid())
+  businessName      String
+  contactName       String?
+  email             String?
+  phone             String?
+  website           String?
+  industry          String?
+  city              String?
+  state             String?
+  notes             String?
   /// enum: PipelineStage
-  stage        String   @default("NEW")
+  stage             String    @default("NEW")
   favoriteConceptId String?
+  /// Set when they click Unsubscribe in any of our emails. No marketing email is ever sent after this.
+  unsubscribedAt    DateTime?
   /// Researched facts about the business (src/research/profile.ts). Concepts are written from this.
-  profile      Json?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  profile           Json?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
-  sources   ClientSource[]
-  concepts  Concept[]
-  portal    PortalAccess[]
-  feedback  Feedback[]
-  messages  OutboundMessage[]
-  orders    Order[]
-  events    PipelineEvent[]
-  audits    SiteAudit[]
+  sources  ClientSource[]
+  concepts Concept[]
+  portal   PortalAccess[]
+  feedback Feedback[]
+  messages OutboundMessage[]
+  orders   Order[]
+  events   PipelineEvent[]
+  audits   SiteAudit[]
+  leads    Lead[]
 
   @@index([email])
   @@index([stage])
@@ -48,16 +51,16 @@ model Client {
 
 /// Outside-in audit of the client's current website (src/research/audit.ts).
 model SiteAudit {
-  id          String   @id @default(cuid())
-  clientId    String
-  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  url         String
-  phpVersion  String?
-  wpVersion   String?
-  critical    Int      @default(0)
-  high        Int      @default(0)
-  report      Json
-  createdAt   DateTime @default(now())
+  id         String   @id @default(cuid())
+  clientId   String
+  client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  url        String
+  phpVersion String?
+  wpVersion  String?
+  critical   Int      @default(0)
+  high       Int      @default(0)
+  report     Json
+  createdAt  DateTime @default(now())
 
   @@index([clientId, createdAt])
 }
@@ -65,15 +68,15 @@ model SiteAudit {
 /// Where a client record came from. One client can be seen in several sources
 /// (e.g. QuickBooks and the Discord sheet); this keeps each link.
 model ClientSource {
-  id         String   @id @default(cuid())
-  clientId   String
-  client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
   /// enum: IntakeSourceId
-  source     String
-  externalId String
-  raw        Json?
+  source      String
+  externalId  String
+  raw         Json?
   importRunId String?
-  importedAt DateTime @default(now())
+  importedAt  DateTime @default(now())
 
   @@unique([source, externalId])
 }
@@ -112,14 +115,14 @@ model Concept {
 }
 
 model Section {
-  id        String  @id @default(cuid())
-  conceptId String
-  concept   Concept @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  id            String  @id @default(cuid())
+  conceptId     String
+  concept       Concept @relation(fields: [conceptId], references: [id], onDelete: Cascade)
   /// enum: SectionKind
-  kind      String
-  title     String
-  position  Int
-  content   Json?
+  kind          String
+  title         String
+  position      Int
+  content       Json?
   previewAnchor String?
 
   feedback Feedback[]
@@ -135,6 +138,8 @@ model Feedback {
   sectionId String?
   section   Section? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   rating    Int?
+  /// enum: SectionVerdict. The client's tick on this section: APPROVED, or CHANGES (with what to change in comment).
+  verdict   String?
   comment   String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -151,65 +156,71 @@ model PortalAccess {
   expiresAt    DateTime
   revokedAt    DateTime?
   lastViewedAt DateTime?
+  /// Page and site views through this link, for spotting a link passed around.
+  viewCount    Int       @default(0)
   createdAt    DateTime  @default(now())
 }
 
 /// Outreach and transactional email. Drafts wait for approval when
 /// OUTREACH_REQUIRES_APPROVAL is on (the default).
 model OutboundMessage {
-  id         String    @id @default(cuid())
-  clientId   String
-  client     Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  id                String    @id @default(cuid())
+  clientId          String
+  client            Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
   /// enum: MessageKind
-  kind       String
-  toEmail    String
-  subject    String
-  body       String
+  kind              String
+  toEmail           String
+  subject           String
+  body              String
   /// enum: MessageStatus
-  status     String    @default("PENDING_APPROVAL")
-  approvedBy String?
-  approvedAt DateTime?
-  sentAt     DateTime?
-  provider   String?
+  status            String    @default("PENDING_APPROVAL")
+  /// Position in the outreach sequence: 1 = the invite, 2 and 3 = follow-ups (services/campaigns.ts).
+  step              Int?
+  approvedBy        String?
+  approvedAt        DateTime?
+  sentAt            DateTime?
+  provider          String?
   providerMessageId String?
-  error      String?
-  createdAt  DateTime  @default(now())
+  error             String?
+  createdAt         DateTime  @default(now())
 
   @@index([status])
 }
 
 model Order {
-  id          String   @id @default(cuid())
-  clientId    String
-  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  conceptId   String
-  concept     Concept  @relation(fields: [conceptId], references: [id])
+  id              String    @id @default(cuid())
+  clientId        String
+  client          Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  conceptId       String
+  concept         Concept   @relation(fields: [conceptId], references: [id])
   /// enum: OfferKind
-  offer       String
+  offer           String
+  /// enum: AddonKind[]. Extras chosen at checkout (CARE_PLAN, INSTALL).
+  addons          String[]  @default([])
   /// enum: OrderStatus
-  status      String   @default("PENDING")
-  currency    String   @default("usd")
-  oneTimeCents   Int
-  monthlyCents   Int?
+  status          String    @default("PENDING")
+  currency        String    @default("usd")
+  oneTimeCents    Int
+  monthlyCents    Int?
   paymentProvider String
-  checkoutId     String?  @unique
-  checkoutUrl    String?
-  subscriptionId String?
-  paidAt      DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  checkoutId      String?   @unique
+  checkoutUrl     String?
+  subscriptionId  String?
+  paidAt          DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  deployment  Deployment?
-  delivery    TemplateDelivery?
+  deployment Deployment?
+  delivery   TemplateDelivery?
 }
 
 model TemplateDelivery {
-  id          String   @id @default(cuid())
-  orderId     String   @unique
-  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id          String    @id @default(cuid())
+  orderId     String    @unique
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
   downloadUrl String
   expiresAt   DateTime?
-  createdAt   DateTime @default(now())
+  createdAt   DateTime  @default(now())
 }
 
 model Deployment {
@@ -243,17 +254,67 @@ model PipelineEvent {
 
 /// Minimal DB-backed job queue so no extra infrastructure is needed.
 model Job {
-  id        String   @id @default(cuid())
-  type      String
-  payload   Json
+  id          String   @id @default(cuid())
+  type        String
+  payload     Json
   /// enum: JobStatus
-  status    String   @default("QUEUED")
-  runAt     DateTime @default(now())
-  attempts  Int      @default(0)
-  maxAttempts Int    @default(5)
-  lastError String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  status      String   @default("QUEUED")
+  runAt       DateTime @default(now())
+  attempts    Int      @default(0)
+  maxAttempts Int      @default(5)
+  lastError   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@index([status, runAt])
+}
+
+/// A saved search for businesses with no website ("plumber" in "Somerville, NJ"),
+/// through Google's official Places API. Runs once, or again every repeatDays.
+model LeadSearch {
+  id         String    @id @default(cuid())
+  industry   String
+  town       String
+  repeatDays Int?
+  lastRunAt  DateTime?
+  /// Listings Google returned on the last run, and how many had no real website.
+  scanned    Int       @default(0)
+  found      Int       @default(0)
+  lastError  String?
+  createdAt  DateTime  @default(now())
+
+  leads Lead[]
+}
+
+/// A business found by a LeadSearch that has no website (or only a social page).
+/// Google lets us keep the place ID indefinitely; the other listing details are
+/// dropped after 30 days unless Eric approves the lead (see services/leads.ts).
+model Lead {
+  id           String      @id @default(cuid())
+  placeId      String      @unique
+  searchId     String?
+  search       LeadSearch? @relation(fields: [searchId], references: [id], onDelete: SetNull)
+  businessName String
+  category     String?
+  phone        String?
+  street       String?
+  city         String?
+  state        String?
+  zip          String?
+  mapsUrl      String?
+  /// Their only web presence when it's a social or directory page (facebook.com/...).
+  socialUrl    String?
+  rating       Float?
+  ratingCount  Int?
+  hours        Json?
+  score        Int         @default(0)
+  /// enum: LeadStatus
+  status       String      @default("NEW")
+  clientId     String?
+  client       Client?     @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  fetchedAt    DateTime    @default(now())
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([status, score])
 }

@@ -38,6 +38,7 @@ export const outlookEmail: EmailProvider = {
           subject: msg.subject,
           body: msg.html ? { contentType: "HTML", content: msg.html } : { contentType: "Text", content: msg.text },
           toRecipients: [{ emailAddress: { address: msg.to } }],
+          // Graph only accepts custom "x-" headers, so List-Unsubscribe can't be set here; the unsubscribe link is in the body.
         },
         saveToSentItems: true,
       }),

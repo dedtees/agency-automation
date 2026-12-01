@@ -33,6 +33,18 @@ Then **Deployments** > latest > **Redeploy**. The build creates the database tab
    production. Preview deployments are behind Vercel's login unless you create a
    shareable link in Vercel.
 
+## Settings for the full pipeline
+
+| Name | Needed for |
+|---|---|
+| `GOOGLE_PLACES_API_KEY` | Admin › Leads (finding businesses with no website). Google Cloud: enable **Places API (New)** with billing on, create a key restricted to it |
+| `AGENCY_POSTAL_ADDRESS` | Approving any marketing email (CAN-SPAM). A street address, PO box or registered mailbox |
+| `AGENCY_NAME`, `AGENCY_FROM_EMAIL` | The sender name and address on emails, the watermark and the unsubscribe page |
+| `DOWNLOAD_SIGNING_SECRET` | Signing theme download links and unsubscribe links. Any long random string; required in production |
+| `EMAIL_PROVIDER` + its keys | Actually sending (`outlook` or `resend`); until then emails are only logged |
+| `PAYMENT_PROVIDER=stripe`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Real payments |
+| Optional: `PORTAL_LINK_DAYS` (21), `FOLLOW_UP_1_DAYS` (3), `FOLLOW_UP_2_DAYS` (7), `PRICE_TEMPLATE_CENTS`, `PRICE_SETUP_CENTS`, `PRICE_CUSTOM_CENTS`, `PRICE_MONTHLY_CENTS`, `PRICE_CARE_PLAN_CENTS`, `PRICE_INSTALL_CENTS` | Tuning |
+
 ## Later: turn on real services
 - **Outlook email:** register an app in Microsoft Entra with the Mail.Send application permission (steps at the top of `src/integrations/email/outlook.ts`), then set `EMAIL_PROVIDER=outlook`, `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `OUTLOOK_SENDER`.
 - **Payments:** set `PAYMENT_PROVIDER=stripe`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and point a Stripe webhook at `/api/webhooks/payments/stripe`.

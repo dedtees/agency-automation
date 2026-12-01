@@ -25,7 +25,7 @@ export default async function FakeCheckout({ params, searchParams }: { params: P
     <main>
       <div className="card">
         <h1>Test checkout</h1>
-        <p>{order.client.businessName}: {order.concept.name} ({order.offer})</p>
+        <p>{order.client.businessName}: {order.concept.name} ({order.offer}{order.addons.length ? ` + ${order.addons.join(", ")}` : ""})</p>
         <p>${(order.oneTimeCents / 100).toFixed(2)}{order.monthlyCents ? ` + $${(order.monthlyCents / 100).toFixed(2)}/mo` : ""}</p>
         <form action={pay}><button className="primary">Simulate successful payment</button></form>
       </div>

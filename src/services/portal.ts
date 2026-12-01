@@ -2,14 +2,14 @@
 import { createHash, randomBytes } from "node:crypto";
 import { getConfig } from "../core/config";
 import type { Db } from "../core/db";
-import { FeedbackInputSchema, type FeedbackInput } from "../core/types";
+import { FeedbackInputSchema, type FeedbackInput, type SectionVerdict } from "../core/types";
 import { logEvent, transition } from "../pipeline/engine";
 
 const hash = (t: string) => createHash("sha256").update(t).digest("hex");
 
-export async function createPortalLink(db: Db, clientId: string) {
+export async function createPortalLink(db: Db, clientId: string, opts: { expiresAt?: Date } = {}) {
   const token = randomBytes(24).toString("base64url");
-  const expiresAt = new Date(Date.now() + getConfig().portalLinkDays * 86_400_000);
+  const expiresAt = opts.expiresAt ?? new Date(Date.now() + getConfig().portalLinkDays * 86_400_000);
   await db.portalAccess.create({ data: { clientId, tokenHash: hash(token), expiresAt } });
   return { token, url: `${getConfig().appUrl}/p/${token}`, expiresAt };
 }
@@ -33,13 +33,13 @@ export async function loadPortal(db: Db, token: string, opts: { preview?: boolea
       orders: { orderBy: { createdAt: "desc" } },
     },
   });
-  if (opts.preview) return client; // owner looking: don't log it as client activity
+  if (opts.preview) return { ...client, access }; // owner looking: don't log it as client activity
   if (!access.lastViewedAt) {
     await logEvent(db, client.id, "PORTAL_FIRST_VIEW");
     await transition(db, client.id, "PORTAL_ACTIVITY", { actor: "client", allowNoop: true });
   }
-  await db.portalAccess.update({ where: { id: access.id }, data: { lastViewedAt: new Date() } });
-  return client;
+  await db.portalAccess.update({ where: { id: access.id }, data: { lastViewedAt: new Date(), viewCount: { increment: 1 } } });
+  return { ...client, access };
 }
 
 export async function submitFeedback(db: Db, token: string, input: FeedbackInput) {
@@ -54,7 +54,7 @@ export async function submitFeedback(db: Db, token: string, input: FeedbackInput
   const sectionId = f.sectionId ?? null;
   // Prisma can't upsert on a compound unique containing NULL, so do it by hand.
   const existing = await db.feedback.findFirst({ where: { clientId, conceptId: concept.id, sectionId } });
-  const data = { rating: f.rating ?? null, comment: f.comment ?? null };
+  const data = { rating: f.rating ?? null, verdict: f.verdict ?? null, comment: f.comment?.trim() || null };
   const saved = existing
     ? await db.feedback.update({ where: { id: existing.id }, data })
     : await db.feedback.create({ data: { clientId, conceptId: concept.id, sectionId, ...data } });
@@ -80,6 +80,36 @@ export async function feedbackSummary(db: Db, clientId: string) {
   return concepts.map((c) => ({
     concept: c.name,
     overall: c.feedback[0] ?? null,
-    sections: c.sections.map((s) => ({ section: s.title, rating: s.feedback[0]?.rating ?? null, comment: s.feedback[0]?.comment ?? null })),
+    sections: c.sections.map((s) => ({ section: s.title, kind: s.kind, rating: s.feedback[0]?.rating ?? null, verdict: (s.feedback[0]?.verdict ?? null) as SectionVerdict | null, comment: s.feedback[0]?.comment ?? null })),
+    approved: c.sections.filter((s) => s.feedback[0]?.verdict === "APPROVED").length,
+    changes: c.sections.filter((s) => s.feedback[0]?.verdict === "CHANGES").length,
+    total: c.sections.length,
   }));
+}
+
+/** Every "needs changes" the client left, by concept, for the custom-build quote and for Eric. */
+export async function changeRequests(db: Db, clientId: string) {
+  const rows = await db.feedback.findMany({
+    where: { clientId, verdict: "CHANGES", concept: { status: "APPROVED" } },
+    include: { section: true, concept: true }, orderBy: { updatedAt: "asc" },
+  });
+  return rows.map((r) => ({ concept: r.concept.name, conceptId: r.conceptId, section: r.section?.title ?? "Overall", comment: r.comment ?? "" }));
+}
+
+/** Gives the client's newest live link (and the links sharing its expiry) more time. Owner action. */
+export async function extendPortalLinks(db: Db, clientId: string, days: number) {
+  const live = await db.portalAccess.findMany({ where: { clientId, revokedAt: null } });
+  if (!live.length) return null;
+  const base = new Date(Math.max(Date.now(), ...live.map((a) => +a.expiresAt)));
+  const expiresAt = new Date(base.getTime() + days * 86_400_000);
+  await db.portalAccess.updateMany({ where: { clientId, revokedAt: null }, data: { expiresAt } });
+  await logEvent(db, clientId, "PORTAL_LINK_EXTENDED", { days, expiresAt: expiresAt.toISOString() }, "owner");
+  return expiresAt;
+}
+
+/** Turns off every link the client has (e.g. a link that's been passed around). Owner action. */
+export async function revokePortalLinks(db: Db, clientId: string) {
+  const { count } = await db.portalAccess.updateMany({ where: { clientId, revokedAt: null }, data: { revokedAt: new Date() } });
+  await logEvent(db, clientId, "PORTAL_LINKS_REVOKED", { count }, "owner");
+  return count;
 }

@@ -19,7 +19,7 @@ export const PIPELINE_STAGES = [
 ] as const;
 export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 
-export const INTAKE_SOURCES = ["manual", "quickbooks_csv", "quickbooks_api", "discord_sheet"] as const;
+export const INTAKE_SOURCES = ["manual", "quickbooks_csv", "quickbooks_api", "discord_sheet", "google_places"] as const;
 export type IntakeSourceId = (typeof INTAKE_SOURCES)[number];
 
 export const SECTION_KINDS = [
@@ -32,18 +32,34 @@ export type ConceptStatus = (typeof CONCEPT_STATUSES)[number];
 
 export const MESSAGE_KINDS = ["PORTAL_INVITE", "REMINDER", "FOLLOW_UP", "RECEIPT", "DELIVERY"] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
+/** Marketing email: needs the agency's postal address and an unsubscribe link (CAN-SPAM), and is never sent to someone who unsubscribed. */
+export const COMMERCIAL_KINDS: MessageKind[] = ["PORTAL_INVITE", "REMINDER", "FOLLOW_UP"];
 
-export const MESSAGE_STATUSES = ["PENDING_APPROVAL", "APPROVED", "SENT", "FAILED", "REJECTED"] as const;
+/** SUPPRESSED: approved, but the client unsubscribed before it went out, so it was never sent. */
+export const MESSAGE_STATUSES = ["PENDING_APPROVAL", "APPROVED", "SENT", "FAILED", "REJECTED", "SUPPRESSED"] as const;
 export type MessageStatus = (typeof MESSAGE_STATUSES)[number];
 
-export const OFFER_KINDS = ["TEMPLATE_DOWNLOAD", "HOSTED_SITE"] as const;
+/**
+ * TEMPLATE_DOWNLOAD: the WordPress theme, theirs to install.
+ * HOSTED_SITE: done-for-you launch: we set up the domain, hosting and the site, monthly hosting after.
+ * CUSTOM_BUILD: we finish it properly (every change they asked for, extra pages, copy, photos, moving their old site), then launch and host it.
+ */
+export const OFFER_KINDS = ["TEMPLATE_DOWNLOAD", "HOSTED_SITE", "CUSTOM_BUILD"] as const;
 export type OfferKind = (typeof OFFER_KINDS)[number];
+
+/** CARE_PLAN: monthly updates, backups, security and small edits (hosted offers). INSTALL: we install the theme on their own hosting (template offer). */
+export const ADDON_KINDS = ["CARE_PLAN", "INSTALL"] as const;
+export type AddonKind = (typeof ADDON_KINDS)[number];
 
 export const ORDER_STATUSES = ["PENDING", "PAID", "FULFILLING", "FULFILLED", "CANCELED", "REFUNDED"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const DEPLOYMENT_STATUSES = ["PROVISIONING", "LIVE", "FAILED", "SUSPENDED"] as const;
 export type DeploymentStatus = (typeof DEPLOYMENT_STATUSES)[number];
+
+/** NEW: found, waiting for Eric. APPROVED: turned into a client. REJECTED: not a fit. EXPIRED: Google's details dropped after 30 days unreviewed. */
+export const LEAD_STATUSES = ["NEW", "APPROVED", "REJECTED", "EXPIRED"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
 export const JOB_STATUSES = ["QUEUED", "RUNNING", "DONE", "FAILED"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
@@ -64,10 +80,14 @@ export const IntakeRecordSchema = z.object({
 });
 export type IntakeRecord = z.infer<typeof IntakeRecordSchema>;
 
+export const SECTION_VERDICTS = ["APPROVED", "CHANGES"] as const;
+export type SectionVerdict = (typeof SECTION_VERDICTS)[number];
+
 export const FeedbackInputSchema = z.object({
   conceptId: z.string(),
   sectionId: z.string().nullable().optional(),
   rating: z.number().int().min(1).max(5).optional(),
+  verdict: z.enum(SECTION_VERDICTS).optional(),
   comment: z.string().max(4000).optional(),
 });
 export type FeedbackInput = z.infer<typeof FeedbackInputSchema>;

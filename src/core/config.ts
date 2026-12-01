@@ -1,6 +1,6 @@
 // All runtime settings in one place. Every provider is chosen by env var so
 // it can be swapped without touching pipeline code.
-import type { OfferKind } from "./types";
+import type { AddonKind, OfferKind } from "./types";
 
 const bool = (v: string | undefined, d: boolean) => (v == null || v === "" ? d : /^(1|true|yes)$/i.test(v));
 const int = (v: string | undefined, d: number) => (v ? parseInt(v, 10) : d);
@@ -12,13 +12,18 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
       ?? (env.VERCEL_URL ? `https://${env.VERCEL_URL}` : "http://localhost:3000"),
     agencyName: env.AGENCY_NAME ?? "Your Agency",
     agencyFromEmail: env.AGENCY_FROM_EMAIL ?? "hello@example.com",
+    /** The agency's physical mailing address (a street address, PO box or registered mailbox). CAN-SPAM requires it in every marketing email; none are sent without it. */
+    agencyPostalAddress: env.AGENCY_POSTAL_ADDRESS?.trim() || undefined,
+    /** Days after the invite before follow-up 2 and follow-up 3 are drafted, when the client hasn't opened their link. */
+    followUpDays: [int(env.FOLLOW_UP_1_DAYS, 3), int(env.FOLLOW_UP_2_DAYS, 7)] as const,
 
     /** Eric must approve every outbound email before it sends. */
     outreachRequiresApproval: bool(env.OUTREACH_REQUIRES_APPROVAL, true),
     /** Eric must approve generated concepts before a client can see them. */
     conceptsRequireApproval: bool(env.CONCEPTS_REQUIRE_APPROVAL, true),
     conceptsPerClient: int(env.CONCEPTS_PER_CLIENT, 3),
-    portalLinkDays: int(env.PORTAL_LINK_DAYS, 30),
+    /** How long a client's private preview link stays open. Short enough to create urgency and limit sharing. */
+    portalLinkDays: int(env.PORTAL_LINK_DAYS, 21),
 
     /** Where generated themes, packages and preview screenshots are written. */
     /** On Vercel only /tmp is writable, so files written there don't outlive the request's instance. */
@@ -40,7 +45,15 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
         oneTimeCents: int(env.PRICE_SETUP_CENTS, 99_900),
         monthlyCents: int(env.PRICE_MONTHLY_CENTS, 4_900),
       },
+      CUSTOM_BUILD: {
+        oneTimeCents: int(env.PRICE_CUSTOM_CENTS, 249_900),
+        monthlyCents: int(env.PRICE_MONTHLY_CENTS, 4_900),
+      },
     } satisfies Record<OfferKind, { oneTimeCents: number; monthlyCents: number | null }>,
+    addons: {
+      CARE_PLAN: { oneTimeCents: 0, monthlyCents: int(env.PRICE_CARE_PLAN_CENTS, 7_900), with: ["HOSTED_SITE", "CUSTOM_BUILD"] as OfferKind[] },
+      INSTALL: { oneTimeCents: int(env.PRICE_INSTALL_CENTS, 14_900), monthlyCents: 0, with: ["TEMPLATE_DOWNLOAD"] as OfferKind[] },
+    } satisfies Record<AddonKind, { oneTimeCents: number; monthlyCents: number; with: OfferKind[] }>,
 
     stripe: {
       secretKey: env.STRIPE_SECRET_KEY,

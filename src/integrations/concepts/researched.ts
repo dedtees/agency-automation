@@ -11,6 +11,14 @@ import type { ConceptDraft, ConceptGenerator, SectionDraft } from "./types";
 
 /** A membership organization (bar association, chamber, society) rather than a firm. */
 const isOrg = (p: ClientProfile) => /association|society|chamber|federation|alliance|guild|council|foundation/i.test(p.industry);
+/** A law firm; anything else (a plumber, a salon) gets plain business wording. */
+const isLaw = (p: ClientProfile) => !isOrg(p) && /law|legal|attorney/i.test(p.industry);
+/** Section labels in the client's own trade's words. */
+const labels = (p: ClientProfile) => isLaw(p)
+  ? { services: "Practice areas", team: "Attorneys", teamHeading: "Our attorneys", results: "Results", reviews: "Client testimonials", reviewsHeading: "Testimonials" }
+  : isOrg(p)
+    ? { services: "What we offer", team: "Leadership", teamHeading: "Leadership", results: "Highlights", reviews: "Testimonials", reviewsHeading: "Testimonials" }
+    : { services: "Services", team: "Our team", teamHeading: "Our team", results: "Highlights", reviews: "Reviews", reviewsHeading: "What customers say" };
 const tel = (p: string) => `tel:${p.replace(/[^\d+]/g, "")}`;
 const maps = (p: ClientProfile) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.address.mapsQuery ?? `${p.address.street}, ${p.address.city}, ${p.address.state} ${p.address.zip}`)}`;
@@ -20,7 +28,7 @@ function common(p: ClientProfile) {
   const all = p.serviceGroups.flatMap((g) => g.groups.map((x) => x.name));
   return {
     contact: {
-      heading: isOrg(p) ? "Get in touch" : "Talk to an attorney",
+      heading: isOrg(p) ? "Get in touch" : isLaw(p) ? "Talk to an attorney" : "Get in touch",
       intro: /free consultation/i.test(p.voice?.offer ?? "") ? "Free initial consultation. Call, email, or stop by the office." : "Call, email, or stop by the office.",
       phone: p.phone, phoneHref: tel(p.phone), fax: p.fax, email: p.email,
       address: `${p.address.street}, ${p.address.city}, ${p.address.state} ${p.address.zip}`,
@@ -32,7 +40,7 @@ function common(p: ClientProfile) {
     footer: {
       legalName: p.legalName, address: `${p.address.street}, ${p.address.city}, ${p.address.state} ${p.address.zip}`,
       phone: p.phone, email: p.email, serviceArea: p.serviceArea, disclaimer: p.disclaimer, social: p.social,
-      links: isOrg(p) ? [{ label: "What we offer", href: "#practice-areas" }, { label: "Leadership", href: "#attorneys" },{ label: "Contact", href: "#contact" }] : [{ label: "Practice areas", href: "#practice-areas" }, { label: "Attorneys", href: "#attorneys" }, { label: "Results", href: "#results" }, { label: "Contact", href: "#contact" }],
+      links: !isLaw(p) && !isOrg(p) ? [{ label: "Services", href: "#services" }, { label: "Contact", href: "#contact" }] : isOrg(p) ? [{ label: "What we offer", href: "#practice-areas" }, { label: "Leadership", href: "#attorneys" },{ label: "Contact", href: "#contact" }] : [{ label: "Practice areas", href: "#practice-areas" }, { label: "Attorneys", href: "#attorneys" }, { label: "Results", href: "#results" }, { label: "Contact", href: "#contact" }],
     },
     practiceCount: all.length,
   };
@@ -127,29 +135,32 @@ function houseStyle(p: ClientProfile, h: { hero: string; eyebrow?: string }, ord
   const c = common(p);
   const o = leadOffer(p);
   const intro = [o.headline ? `${o.headline}.` : "", p.about[0]].filter(Boolean).join(" ");
+  const L = labels(p);
   const all: Record<string, SectionDraft> = {
     HERO: { kind: "HERO", title: "Hero", content: {
       eyebrow: h.eyebrow ?? o.line, headline: h.hero, subhead: intro,
       primaryCta: { label: o.cta, href: "#contact" },
       secondaryCta: { label: p.phone, href: tel(p.phone) },
     } },
-    SERVICES: { kind: "SERVICES", title: "Practice areas", content: {
-      heading: "Practice areas", intro: p.summary,
+    SERVICES: { kind: "SERVICES", title: L.services, content: {
+      heading: L.services, intro: p.summary,
       groups: p.serviceGroups.map((g) => ({ audience: g.audience, items: g.groups.map((x) => ({ name: x.name, blurb: x.blurb })) })),
     } },
-    RESULTS: { kind: "RESULTS", title: "Results", content: { heading: "Results", items: p.results.slice(0, 5), disclaimer: "Prior results do not guarantee a similar outcome." } },
-    TEAM: { kind: "TEAM", title: "Attorneys", content: { heading: "Our attorneys", members: p.team.map((m) => ({ ...m, initials: initials(m.name) })) } },
-    TESTIMONIALS: { kind: "TESTIMONIALS", title: "Client testimonials", content: { heading: "Testimonials", quotes: p.testimonials } },
+    RESULTS: { kind: "RESULTS", title: L.results, content: { heading: L.results, items: p.results.slice(0, 5), ...(isLaw(p) ? { disclaimer: "Prior results do not guarantee a similar outcome." } : {}) } },
+    TEAM: { kind: "TEAM", title: L.team, content: { heading: L.teamHeading, members: p.team.map((m) => ({ ...m, initials: initials(m.name) })) } },
+    TESTIMONIALS: { kind: "TESTIMONIALS", title: L.reviews, content: { heading: L.reviewsHeading, quotes: p.testimonials } },
     CONTACT: { kind: "CONTACT", title: "Contact", content: { ...c.contact, heading: o.note ?? o.offer, cta: o.cta } },
     FOOTER: { kind: "FOOTER", title: "Footer", content: c.footer },
   };
-  return order.map((k) => all[k]);
+  // A section with nothing of theirs to show isn't on the page (the engine drops it), so the client isn't asked to review it.
+  const empty: Partial<Record<string, boolean>> = { RESULTS: !p.results.length && p.stats.length < 2, TEAM: !p.team.length, TESTIMONIALS: !p.testimonials.length };
+  return order.filter((k) => !empty[k]).map((k) => all[k]);
 }
 
 function civic(p: ClientProfile): ConceptDraft {
   return {
     name: "Civic", templateKey: "law-civic",
-    styleDirection: isOrg(p) ? "Institutional and trustworthy: navy and blue with stone, Source Serif headlines, what the association offers and its officers in the first screen." : "Institutional and trustworthy: the firm's own navy and blue with stone, Source Serif headlines, the free consultation and the seven name partners in the first screen.",
+    styleDirection: !isLaw(p) && !isOrg(p) ? "Clear and trustworthy: navy and blue with stone, serif headlines, your phone number and services in the first screen." : isOrg(p) ? "Institutional and trustworthy: navy and blue with stone, Source Serif headlines, what the association offers and its officers in the first screen." : "Institutional and trustworthy: the firm's own navy and blue with stone, Source Serif headlines, the free consultation and the seven name partners in the first screen.",
     palette: { primary: "#0C2340", secondary: "#0F4C8A", accent: "#0F4C8A", background: "#F4F1EA", text: "#14202E" },
     sections: houseStyle(p, { hero: p.tagline ?? p.shortName }, ["HERO", "RESULTS", "SERVICES", "TEAM", "TESTIMONIALS", "CONTACT", "FOOTER"]),
   };
@@ -158,7 +169,7 @@ function civic(p: ClientProfile): ConceptDraft {
 function gallery(p: ClientProfile): ConceptDraft {
   return {
     name: "Gallery", templateKey: "law-gallery",
-    styleDirection: isOrg(p) ? "Premium and quiet: near-black and bone, large Caslon type over their own photography, their main offering right under the headline." : "Premium and quiet: near-black and bone, large Caslon type over black-and-white photography of the courthouse, the free consultation right under the headline.",
+    styleDirection: !isLaw(p) && !isOrg(p) ? "Premium and quiet: near-black and bone, large Caslon type over your own photos, your main service right under the headline." : isOrg(p) ? "Premium and quiet: near-black and bone, large Caslon type over their own photography, their main offering right under the headline." : "Premium and quiet: near-black and bone, large Caslon type over black-and-white photography of the courthouse, the free consultation right under the headline.",
     palette: { primary: "#0F1113", secondary: "#1A1D20", accent: "#B8B2A6", background: "#E9E5DD", text: "#0F1113" },
     sections: houseStyle(p, { hero: p.tagline ?? p.shortName }, ["HERO", "SERVICES", "RESULTS", "TEAM", "TESTIMONIALS", "CONTACT", "FOOTER"]),
   };
@@ -168,7 +179,7 @@ function mainStreet(p: ClientProfile): ConceptDraft {
   const o = leadOffer(p);
   return {
     name: "Main Street", templateKey: "law-main-street",
-    styleDirection: isOrg(p) ? "Local and approachable: forest green and brick on sand, with everything the association offers as one-tap buttons." : "Local and approachable: brick, forest green and sand over a warm photo of Main Street. The free consultation is the headline, with the firm's practice areas as one-tap buttons.",
+    styleDirection: !isLaw(p) && !isOrg(p) ? "Local and approachable: forest green and brick on sand, with every service as a one-tap button and your number always in reach." : isOrg(p) ? "Local and approachable: forest green and brick on sand, with everything the association offers as one-tap buttons." : "Local and approachable: brick, forest green and sand over a warm photo of Main Street. The free consultation is the headline, with the firm's practice areas as one-tap buttons.",
     palette: { primary: "#1E3A2F", secondary: "#A23E27", accent: "#A23E27", background: "#F2EDE5", text: "#1C2420" },
     // The offer itself is the headline here; the firm's tagline moves above it.
     sections: houseStyle(p, { hero: `${o.line.replace(/:.*$/, "")}.`, eyebrow: p.tagline?.replace(/\.$/, "") }, ["HERO", "SERVICES", "RESULTS", "TESTIMONIALS", "TEAM", "CONTACT", "FOOTER"]),

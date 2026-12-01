@@ -5,6 +5,8 @@ import { NextResponse } from "next/server";
 import { getConfig } from "@/core/config";
 import { db } from "@/core/db";
 import { runDueJobs } from "@/jobs/queue";
+import { expireStaleLeads } from "@/services/leads";
+import { draftDueFollowUps } from "@/services/campaigns";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -15,5 +17,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const ran = await runDueJobs(db);
-  return NextResponse.json({ ran });
+  const expiredLeads = await expireStaleLeads(db);
+  const followUps = await draftDueFollowUps(db); // drafts only; each waits in the Outbox for approval
+  return NextResponse.json({ ran, expiredLeads, followUps });
 }

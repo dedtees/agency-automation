@@ -10,7 +10,7 @@ export const resendEmail: EmailProvider = {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: msg.from, to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html }),
+      body: JSON.stringify({ from: msg.from, to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html, headers: msg.headers }),
     });
     if (!res.ok) throw new Error(`Resend error ${res.status}: ${await res.text()}`);
     return { providerMessageId: (await res.json()).id };

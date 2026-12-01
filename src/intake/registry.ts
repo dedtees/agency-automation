@@ -1,5 +1,6 @@
 import type { IntakeSourceId } from "../core/types";
 import { discordSheetSource } from "./sources/discordSheet";
+import { googlePlacesSource } from "./sources/googlePlaces";
 import { manualSource } from "./sources/manual";
 import { quickbooksApiSource } from "./sources/quickbooksApi";
 import { quickbooksCsvSource } from "./sources/quickbooksCsv";
@@ -10,6 +11,7 @@ export const intakeSources: Record<IntakeSourceId, IntakeSource> = {
   quickbooks_csv: quickbooksCsvSource,
   quickbooks_api: quickbooksApiSource,
   discord_sheet: discordSheetSource,
+  google_places: googlePlacesSource,
 };
 
 export function getIntakeSource(id: string): IntakeSource {

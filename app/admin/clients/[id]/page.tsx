@@ -6,13 +6,18 @@ import { parseProfile } from "@/research/profile";
 import { conceptHasSite } from "@/services/siteExport";
 import { portalUrlFrom } from "@/services/caseStudy";
 import { feedbackSummary } from "@/services/portal";
-import { approveConceptsAction, holdClientAction, requestConceptsAction, researchSiteAction, setWebsiteAction, uploadSitePagesAction, viewAsClientAction } from "../../actions";
+import { getConfig } from "@/core/config";
+import type { AddonKind, OfferKind } from "@/core/types";
+import { ADDON_NAMES, OFFER_NAMES } from "@/services/orders";
+import { watermarkCode } from "@/services/protect";
+import { launchOrderAction, extendLinksAction, revokeLinksAction, approveConceptsAction, draftInviteAction, shareLinkAction, holdClientAction, requestConceptsAction, researchSiteAction, setWebsiteAction, uploadSitePagesAction, viewAsClientAction } from "../../actions";
 
 // Saving the website audits it during the request.
 export const maxDuration = 60;
 
-export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ link?: string }> }) {
   const { id } = await params;
+  const { link } = await searchParams;
   const client = await db.client.findUnique({
     where: { id },
     include: {
@@ -22,6 +27,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       messages: { orderBy: { createdAt: "desc" } },
       sources: true,
       audits: { orderBy: { createdAt: "desc" }, take: 1 },
+      portal: { orderBy: { createdAt: "desc" } },
     },
   });
   if (!client) notFound();
@@ -33,7 +39,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <p><Link href="/admin">← Clients</Link></p>
-      <h1>{client.businessName} <span className="pill">{client.stage}</span></h1>
+      <h1>{client.businessName} <span className="pill">{client.stage}</span>{client.unsubscribedAt && <> <span className="pill owner">unsubscribed {client.unsubscribedAt.toISOString().slice(0, 10)}</span></>}</h1>
       <p className="muted">{[client.contactName, client.email, client.phone, client.industry, [client.city, client.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p>
 
       <form action={setWebsiteAction.bind(null, id)} className="card" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -55,6 +61,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         const last = client.events.find((e) => ["SITE_RESEARCHED", "RESEARCH_BLOCKED", "RESEARCH_FAILED"].includes(e.type));
         const d: any = last?.data ?? {};
         const manual = p && (!p.source || p.source.kind === "manual");
+        const fromListing = p?.source?.kind === "google";
         return (
           <div className="card">
             <h3>What we know from their site</h3>
@@ -76,7 +83,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                       </ul>
                     ) : null;
                   })()}
-                  <p className="muted" style={{ fontSize: 13 }}>Read from {p.source?.pages.length ?? 0} pages{p.source?.at ? ` on ${p.source.at.slice(0, 10)}` : ""}. Generate concepts to see Civic, Gallery and Main Street filled with it.</p>
+                  {fromListing ? <p className="muted" style={{ fontSize: 13 }}>They have no website, so this first draft comes from their Google listing{p.source?.url ? <> (<a href={p.source.url} target="_blank" rel="noreferrer">open it</a>)</> : null}. Generate concepts to see the three house styles filled with it; once they have a site or send their details, save the website above to replace it.</p> : <p className="muted" style={{ fontSize: 13 }}>Read from {p.source?.pages.length ?? 0} pages{p.source?.at ? ` on ${p.source.at.slice(0, 10)}` : ""}. Generate concepts to see Civic, Gallery and Main Street filled with it.</p>}
                 </>
               ) : <p className="muted">Nothing yet. Save their website above and it's read automatically.</p>}
             {last?.type === "RESEARCH_BLOCKED" && (
@@ -119,6 +126,28 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         </div>
       )}
 
+      {link && (
+        <div className="card" style={{ borderColor: "var(--ok)" }}>
+          <h3 style={{ marginTop: 0 }}>Portal link to share</h3>
+          <p><a href={`/p/${link}`} target="_blank">{`${getConfig().appUrl}/p/${link}`}</a></p>
+          <p className="muted">Text it or read it out on the phone. It&apos;s private to {client.businessName} and expires in {getConfig().portalLinkDays} days. Copy it now: it isn&apos;t shown again.</p>
+        </div>
+      )}
+
+      {["READY_TO_INVITE", "INVITED", "REVIEWING"].includes(client.stage) && !client.messages.some((m) => m.kind === "PORTAL_INVITE" && ["PENDING_APPROVAL", "APPROVED", "SENT"].includes(m.status)) && !client.unsubscribedAt && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Invite them to see their designs</h3>
+          {!client.email && <p className="muted">No email on file{client.phone ? <>. Call them at <a href={`tel:${client.phone}`}>{client.phone}</a></> : ""}: &ldquo;Hi, this is {getConfig().agencyName}. We noticed {client.businessName} doesn&apos;t have a website, so we designed a few options for you, free to look at. Can I text or email you the private link?&rdquo;</p>}
+          <div className="form-row">
+            <form action={draftInviteAction.bind(null, id)} className="form-row">
+              {!client.email && <input name="email" type="email" placeholder="Their email" required style={{ width: 240 }} />}
+              <button className="primary">Draft invite email</button>
+            </form>
+            <form action={shareLinkAction.bind(null, id)}><button>Get a link to text them</button></form>
+          </div>
+        </div>
+      )}
+
       {portalUrl && (
         <div className="card">
           <h3>Client portal link</h3>
@@ -126,6 +155,25 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <p className="muted">This is the link in the invite email ({invite!.status.replaceAll("_", " ").toLowerCase()}). Anyone with it can see the approved concepts and leave reviews. Opening it yourself counts as client activity; use View portal as client instead.</p>
         </div>
       )}
+
+      {client.portal.length > 0 && (() => {
+        const now = new Date();
+        const live = client.portal.filter((a) => !a.revokedAt && a.expiresAt > now);
+        const views = client.portal.reduce((n, a) => n + a.viewCount, 0);
+        return (
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Preview links</h3>
+            <p className="muted" style={{ fontSize: 13 }}>
+              {live.length ? `${live.length} live, open until ${new Date(Math.max(...live.map((a) => +a.expiresAt))).toISOString().slice(0, 10)}` : "None live: the client sees “Link expired”"} · {views} views{client.portal.find((a) => a.lastViewedAt) ? `, last ${client.portal.filter((a) => a.lastViewedAt).sort((a, b) => +b.lastViewedAt! - +a.lastViewedAt!)[0].lastViewedAt!.toISOString().slice(0, 16).replace("T", " ")} UTC` : ""}.
+              Every page is watermarked with their name and the link&apos;s code ({client.portal.map((a) => watermarkCode(a.id)).slice(0, 4).join(", ")}), so a leaked screenshot shows whose link it came from.
+            </p>
+            <div className="form-row">
+              <form action={extendLinksAction.bind(null, id)}><button>Give them 14 more days</button></form>
+              {live.length > 0 && <form action={revokeLinksAction.bind(null, id)}><button>Turn off all links</button></form>}
+            </div>
+          </div>
+        );
+      })()}
 
       {client.audits[0] && (() => {
         const r: any = client.audits[0].report;
@@ -158,9 +206,12 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           {summary.map((c) => (
             <div key={c.concept} style={{ marginBottom: 12 }}>
               <strong>{c.concept}</strong>{client.favoriteConceptId && client.concepts.find((x) => x.id === client.favoriteConceptId)?.name === c.concept ? " ★ favorite" : ""}
-              {c.overall && <div className="muted">Overall: {c.overall.rating ?? "-"}/5 {c.overall.comment}</div>}
+              <span className="muted"> · {c.approved} of {c.total} approved{c.changes ? `, ${c.changes} need changes` : ""}</span>
+              {c.overall && (c.overall.verdict || c.overall.comment) && <div className="muted">Overall: {c.overall.verdict === "APPROVED" ? "✓ looks good" : c.overall.verdict === "CHANGES" ? "✎ needs changes" : ""} {c.overall.comment}</div>}
               <table><tbody>{c.sections.map((s) => (
-                <tr key={s.section}><td>{s.section}</td><td>{s.rating ? `${s.rating}/5` : "-"}</td><td>{s.comment ?? ""}</td></tr>
+                <tr key={s.section}><td>{s.section}</td>
+                  <td>{s.verdict === "APPROVED" ? <span style={{ color: "var(--ok)" }}>✓ Looks good</span> : s.verdict === "CHANGES" ? <span style={{ color: "var(--warn)" }}>✎ Needs changes</span> : s.rating ? `${s.rating}/5` : <span className="muted">not reviewed</span>}</td>
+                  <td>{s.comment ?? ""}</td></tr>
               ))}</tbody></table>
             </div>
           ))}
@@ -171,8 +222,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         <div className="card">
           <h3>Orders</h3>
           {client.orders.map((o) => (
-            <div key={o.id}>{o.offer} · {o.status} · ${(o.oneTimeCents / 100).toFixed(2)}{o.monthlyCents ? ` + $${(o.monthlyCents / 100).toFixed(2)}/mo` : ""}
-              {o.deployment?.siteUrl && <> · <a href={o.deployment.siteUrl}>{o.deployment.siteUrl}</a></>}
+            <div key={o.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "4px 0" }}>
+              <span>{OFFER_NAMES[o.offer as OfferKind] ?? o.offer}{o.addons.length ? ` + ${o.addons.map((a) => ADDON_NAMES[a as AddonKind] ?? a).join(", ")}` : ""} · {o.status} · ${(o.oneTimeCents / 100).toFixed(2)}{o.monthlyCents ? ` + $${(o.monthlyCents / 100).toFixed(2)}/mo` : ""}</span>
+              {o.deployment?.siteUrl && <a href={o.deployment.siteUrl}>{o.deployment.siteUrl}</a>}
+              {o.offer === "CUSTOM_BUILD" && o.status === "FULFILLING" && <form action={launchOrderAction.bind(null, o.id, id)}><button className="primary">Build finished: launch site</button></form>}
             </div>
           ))}
         </div>

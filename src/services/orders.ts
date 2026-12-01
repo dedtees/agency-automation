@@ -1,35 +1,64 @@
-// Checkout and fulfillment for both offers:
-//  TEMPLATE_DOWNLOAD: one-time payment -> download link email
-//  HOSTED_SITE:       setup fee + monthly -> provision WordPress site -> launch email
+// Checkout and fulfillment for the three offers, plus add-ons:
+//  TEMPLATE_DOWNLOAD: one-time payment -> download link email (+ INSTALL: we install it for them)
+//  HOSTED_SITE:       setup fee + monthly -> provision WordPress site -> launch email (+ CARE_PLAN monthly)
+//  CUSTOM_BUILD:      bigger setup fee + monthly -> kickoff email listing their change requests;
+//                     Eric finishes the build, then "Launch site" provisions it (+ CARE_PLAN monthly)
 import { getConfig } from "../core/config";
 import type { Db } from "../core/db";
-import type { OfferKind } from "../core/types";
+import { ADDON_KINDS, type AddonKind, type OfferKind } from "../core/types";
 import { providers } from "../integrations/registry";
 import type { PaymentEvent } from "../integrations/payments/types";
 import { logEvent, transition } from "../pipeline/engine";
 import { queueMessage } from "./outreach";
-import { resolvePortal } from "./portal";
+import { changeRequests, resolvePortal } from "./portal";
 
-export async function startCheckout(db: Db, token: string, offer: OfferKind) {
+export const OFFER_NAMES: Record<OfferKind, string> = {
+  TEMPLATE_DOWNLOAD: "WordPress theme",
+  HOSTED_SITE: "Done-for-you launch",
+  CUSTOM_BUILD: "Custom build",
+};
+export const ADDON_NAMES: Record<AddonKind, string> = { CARE_PLAN: "Care plan", INSTALL: "Installation on your hosting" };
+
+/** The price of an offer with add-ons, line by line. Add-ons that don't go with the offer are dropped. */
+export function quote(offer: OfferKind, addons: string[] = []) {
+  const cfg = getConfig();
+  const base = cfg.pricing[offer];
+  const chosen = [...new Set(addons)].filter((a): a is AddonKind => (ADDON_KINDS as readonly string[]).includes(a) && cfg.addons[a as AddonKind].with.includes(offer));
+  const lines: { name: string; amountCents: number; recurring?: "month" }[] = [
+    { name: base.monthlyCents ? `${OFFER_NAMES[offer]} (setup)` : OFFER_NAMES[offer], amountCents: base.oneTimeCents },
+  ];
+  if (base.monthlyCents) lines.push({ name: "Hosting, domain and SSL", amountCents: base.monthlyCents, recurring: "month" });
+  for (const a of chosen) {
+    const p = cfg.addons[a];
+    if (p.oneTimeCents) lines.push({ name: ADDON_NAMES[a], amountCents: p.oneTimeCents });
+    if (p.monthlyCents) lines.push({ name: ADDON_NAMES[a], amountCents: p.monthlyCents, recurring: "month" });
+  }
+  const oneTimeCents = lines.filter((l) => !l.recurring).reduce((n, l) => n + l.amountCents, 0);
+  const monthly = lines.filter((l) => l.recurring).reduce((n, l) => n + l.amountCents, 0);
+  return { offer, addons: chosen, lines, oneTimeCents, monthlyCents: monthly || null };
+}
+
+export async function startCheckout(db: Db, token: string, offer: OfferKind, addons: string[] = []) {
   const { clientId } = await resolvePortal(db, token);
   const client = await db.client.findUniqueOrThrow({ where: { id: clientId } });
   if (!client.favoriteConceptId) throw new Error("Pick a favorite concept first");
   const concept = await db.concept.findUniqueOrThrow({ where: { id: client.favoriteConceptId } });
   const cfg = getConfig();
-  const price = cfg.pricing[offer];
+  const q = quote(offer, addons);
   const pay = providers.payments();
 
   const order = await db.order.create({
-    data: { clientId, conceptId: concept.id, offer, oneTimeCents: price.oneTimeCents, monthlyCents: price.monthlyCents, paymentProvider: pay.id },
+    data: { clientId, conceptId: concept.id, offer, addons: q.addons, oneTimeCents: q.oneTimeCents, monthlyCents: q.monthlyCents, paymentProvider: pay.id },
   });
   const session = await pay.createCheckout({
     orderId: order.id, offer, customerEmail: client.email, currency: order.currency,
-    description: `${concept.name} website ${offer === "HOSTED_SITE" ? "(built & hosted)" : "(WordPress template)"}`,
-    oneTimeCents: price.oneTimeCents, monthlyCents: price.monthlyCents,
+    description: `${concept.name} website: ${OFFER_NAMES[offer]}`,
+    oneTimeCents: q.oneTimeCents, monthlyCents: q.monthlyCents,
+    lineItems: q.lines.map((l) => ({ ...l, name: `${l.name} (${concept.name})` })),
     successUrl: `${cfg.appUrl}/p/${token}?paid=${order.id}`, cancelUrl: `${cfg.appUrl}/p/${token}`,
   });
   await db.order.update({ where: { id: order.id }, data: { checkoutId: session.checkoutId, checkoutUrl: session.url } });
-  await transition(db, clientId, "CHECKOUT_CREATED", { actor: "client", data: { orderId: order.id, offer } });
+  await transition(db, clientId, "CHECKOUT_CREATED", { actor: "client", data: { orderId: order.id, offer, addons: q.addons } });
   return session;
 }
 
@@ -58,24 +87,65 @@ export async function fulfillOrder(db: Db, orderId: string) {
   if (!order.concept.packagePath) throw new Error("Concept has no built package");
 
   let subject: string, body: string;
+  const care = order.addons.includes("CARE_PLAN") ? "\n\nYour care plan is active: we keep WordPress, the theme and plugins updated, back up the site, watch its security, and make small edits whenever you ask." : "";
   if (order.offer === "TEMPLATE_DOWNLOAD") {
     const url = await providers.templates().downloadUrl(order.concept.packagePath, 7 * 86_400);
     await db.templateDelivery.create({ data: { orderId, downloadUrl: url, expiresAt: new Date(Date.now() + 7 * 86_400_000) } });
     subject = `Your ${order.concept.name} WordPress template`;
     body = `Thanks for your purchase! Download your theme here (link valid 7 days):\n${url}\n\nInstall: WordPress admin > Appearance > Themes > Add New > Upload Theme.`;
+    if (order.addons.includes("INSTALL")) body += `\n\nYou asked us to install it for you: reply with a WordPress admin login for your site (or your hosting login) and we'll take care of it within two business days.`;
+  } else if (order.offer === "CUSTOM_BUILD") {
+    // Eric finishes the build by hand; "Launch site" on the client page provisions it (launchOrder).
+    const changes = await changeRequests(db, order.clientId);
+    const mine = changes.filter((c) => c.conceptId === order.conceptId);
+    await logEvent(db, order.clientId, "CUSTOM_BUILD_STARTED", { orderId, changes: mine.length });
+    subject = `We're starting your ${order.concept.name} website`;
+    const steps = [
+      `Finish every page in the ${order.concept.name} style with your real content and photos.`,
+      ...(mine.length ? [[`Make the changes you asked for:`, ...mine.map((c) => `   • ${c.section}: ${c.comment || "(needs changes)"}`)].join("\n")] : []),
+      `Set up your domain, hosting and SSL, and move anything worth keeping from your old site.`,
+      `Send you a private link to review it before it goes live.`,
+    ];
+    body = [
+      `Thanks! Your custom build is underway. Here's what we'll do:`,
+      ``,
+      ...steps.map((x, i) => `${i + 1}. ${x}`),
+      ``,
+      `We'll be in touch within one business day to collect photos and anything else we need.${care}`,
+    ].join("\n");
+    await queueMessage(db, { clientId: order.clientId, kind: "DELIVERY", subject, body, requireApproval: false });
+    return; // stays FULFILLING until the site is launched
   } else {
-    const host = providers.hosting();
-    const r = await host.provision({
-      orderId, businessName: order.client.businessName, desiredDomain: order.client.website,
-      themePackagePath: order.concept.packagePath, adminEmail: order.client.email ?? getConfig().agencyFromEmail,
-    });
-    await db.deployment.create({ data: { orderId, provider: host.id, status: r.status, siteUrl: r.siteUrl, adminUrl: r.adminUrl, externalId: r.externalId } });
+    const r = await provisionSite(db, order);
     subject = `Your new website is live`;
-    body = `Your site is up at ${r.siteUrl}\nWe'll be in touch about connecting your domain.`;
+    body = `Your site is up at ${r.siteUrl}\nWe'll be in touch about connecting your domain.${care}`;
   }
   // Transactional emails skip approval: the client just paid and expects them.
   await queueMessage(db, { clientId: order.clientId, kind: "DELIVERY", subject, body, requireApproval: false });
   await db.order.update({ where: { id: orderId }, data: { status: "FULFILLED" } });
   await transition(db, order.clientId, "FULFILLMENT_COMPLETE", { data: { orderId } });
-  await logEvent(db, order.clientId, "ORDER_FULFILLED", { orderId, offer: order.offer });
+  await logEvent(db, order.clientId, "ORDER_FULFILLED", { orderId, offer: order.offer, addons: order.addons });
+}
+
+type OrderWith = { id: string; client: { businessName: string; website: string | null; email: string | null }; concept: { packagePath: string | null } };
+
+async function provisionSite(db: Db, order: OrderWith) {
+  const host = providers.hosting();
+  const r = await host.provision({
+    orderId: order.id, businessName: order.client.businessName, desiredDomain: order.client.website ?? undefined,
+    themePackagePath: order.concept.packagePath!, adminEmail: order.client.email ?? getConfig().agencyFromEmail,
+  });
+  await db.deployment.create({ data: { orderId: order.id, provider: host.id, status: r.status, siteUrl: r.siteUrl, adminUrl: r.adminUrl, externalId: r.externalId } });
+  return r;
+}
+
+/** Eric finished a custom build: put it live and tell the client. */
+export async function launchOrder(db: Db, orderId: string) {
+  const order = await db.order.findUniqueOrThrow({ where: { id: orderId }, include: { client: true, concept: true, deployment: true } });
+  if (order.offer !== "CUSTOM_BUILD" || order.status !== "FULFILLING") throw new Error("Only a custom build in progress can be launched");
+  const r = order.deployment ?? (await provisionSite(db, order));
+  await queueMessage(db, { clientId: order.clientId, kind: "DELIVERY", subject: "Your new website is live", body: `Your new site is up at ${r.siteUrl}\nHave a look around and tell us anything you'd like changed.`, requireApproval: false });
+  await db.order.update({ where: { id: orderId }, data: { status: "FULFILLED" } });
+  await transition(db, order.clientId, "FULFILLMENT_COMPLETE", { actor: "owner", data: { orderId } });
+  await logEvent(db, order.clientId, "ORDER_FULFILLED", { orderId, offer: order.offer, addons: order.addons }, "owner");
 }
