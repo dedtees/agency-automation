@@ -11,7 +11,7 @@ import { transition } from "@/pipeline/engine";
 import { createPortalLink } from "@/services/portal";
 import { SAMPLE_DISCORD_CSV, SAMPLE_QUICKBOOKS_CSV } from "@/samples";
 import { caseStudyDir, runCaseStudy } from "@/services/caseStudy";
-import { normalizeWebsite, setClientWebsite } from "@/services/research";
+import { normalizeWebsite, researchClientSite, setClientWebsite } from "@/services/research";
 
 export async function importFileAction(form: FormData) {
   const file = form.get("file") as File | null;
@@ -34,6 +34,35 @@ export async function addClientAction(form: FormData) {
     if (client) await setClientWebsite(db, client.id, website);
   }
   revalidatePath("/admin");
+}
+
+/** Reads the client's site again into their profile (never replaces a hand-written one). */
+export async function researchSiteAction(clientId: string) {
+  await researchClientSite(db, clientId);
+  revalidatePath(`/admin/clients/${clientId}`);
+}
+
+/**
+ * Pages the owner saved from their browser, for sites that block automated
+ * reading. The first file is taken as the home page; each page's own address
+ * comes from the canonical/og:url tag a browser keeps when saving, else the
+ * client's website.
+ */
+export async function uploadSitePagesAction(clientId: string, form: FormData) {
+  const client = await db.client.findUniqueOrThrow({ where: { id: clientId } });
+  const files = form.getAll("pages").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 20);
+  if (!files.length) throw new Error("Choose the saved .html pages to upload");
+  const base = client.website ?? "https://example.com/";
+  const pages = await Promise.all(files.map(async (f) => {
+    const html = (await f.text()).slice(0, 3_000_000);
+    const url = html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)/i)?.[1]
+      ?? html.match(/<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)/i)?.[1]
+      ?? html.match(/<!-- saved from url=\(\d+\)(\S+) -->/i)?.[1]
+      ?? new URL(f.name.replace(/\.html?$/i, "").replace(/[^\w-]+/g, "-"), base).href;
+    return { url, html };
+  }));
+  await researchClientSite(db, clientId, { pages, force: false });
+  revalidatePath(`/admin/clients/${clientId}`);
 }
 
 /** Saves (or corrects) the client's current website and re-audits it. Leaves the stage alone. */

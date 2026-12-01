@@ -19,7 +19,7 @@ function common(p: ClientProfile) {
   return {
     contact: {
       heading: "Talk to an attorney",
-      intro: "Free initial consultation. Call, email, or stop by the office.",
+      intro: /free consultation/i.test(p.voice?.offer ?? "") ? "Free initial consultation. Call, email, or stop by the office." : "Call, email, or stop by the office.",
       phone: p.phone, phoneHref: tel(p.phone), fax: p.fax, email: p.email,
       address: `${p.address.street}, ${p.address.city}, ${p.address.state} ${p.address.zip}`,
       addressNote: p.address.note, mapsUrl: maps(p),
@@ -109,7 +109,8 @@ function modern(p: ClientProfile): ConceptDraft {
 /** The client's lead offer in their words, with plain fallbacks when research found none. */
 export function leadOffer(p: ClientProfile) {
   const v = p.voice ?? {};
-  const offer = v.offer ?? "Free consultation";
+  // No offer on their site means none on ours: never promise a free consultation they don't give.
+  const offer = v.offer ?? "Contact us";
   const line = v.offerLine ?? (v.offer ? `Get a ${v.offer.toLowerCase()}` : "Call us today");
   return {
     offer,

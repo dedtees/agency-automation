@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/core/db";
 import { themeSlug } from "@/integrations/templates/wp/theme";
-import { findSiteDir } from "@/research/previews";
+import { parseProfile } from "@/research/profile";
+import { conceptHasSite } from "@/services/siteExport";
 import { portalUrlFrom } from "@/services/caseStudy";
 import { feedbackSummary } from "@/services/portal";
-import { approveConceptsAction, holdClientAction, requestConceptsAction, setWebsiteAction, viewAsClientAction } from "../../actions";
+import { approveConceptsAction, holdClientAction, requestConceptsAction, researchSiteAction, setWebsiteAction, uploadSitePagesAction, viewAsClientAction } from "../../actions";
 
 // Saving the website audits it during the request.
 export const maxDuration = 60;
@@ -49,6 +50,40 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         })()}
       </form>
 
+      {(() => {
+        const p = parseProfile(client.profile);
+        const last = client.events.find((e) => ["SITE_RESEARCHED", "RESEARCH_BLOCKED", "RESEARCH_FAILED"].includes(e.type));
+        const d: any = last?.data ?? {};
+        const manual = p && (!p.source || p.source.kind === "manual");
+        return (
+          <div className="card">
+            <h3>What we know from their site</h3>
+            {manual ? <p className="muted">Hand-written research profile. The engine fills the house styles from it.</p>
+              : p ? (
+                <>
+                  <p>{p.shortName} · {p.phone || "no phone found"} · {p.serviceGroups.reduce((n, g) => n + g.groups.length, 0)} services · {p.team.length} people ({p.team.filter((m) => m.photo).length} with photos) · {p.testimonials.length} reviews · {p.photos.length} photos</p>
+                  {p.toConfirm.length > 0 && <p className="muted">{p.toConfirm.join(". ")}.</p>}
+                  <p className="muted" style={{ fontSize: 13 }}>Read from {p.source?.pages.length ?? 0} pages{p.source?.at ? ` on ${p.source.at.slice(0, 10)}` : ""}. Generate concepts to see Civic, Gallery and Main Street filled with it.</p>
+                </>
+              ) : <p className="muted">Nothing yet. Save their website above and it's read automatically.</p>}
+            {last?.type === "RESEARCH_BLOCKED" && (
+              <p><strong>Their site blocks automated reading</strong> (a "Verify you are human" check). Open each page in your browser, save it (File › Save Page As, “Webpage, HTML only”), and upload the files below: the home page first, then About, Attorneys, Practice areas and Testimonials.</p>
+            )}
+            {last?.type === "RESEARCH_FAILED" && <p className="muted">Last try failed: {String(d.error ?? "")}</p>}
+            {!manual && (
+              <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "end" }}>
+                {client.website && <form action={researchSiteAction.bind(null, id)}><button>Read their site again</button></form>}
+                <form action={uploadSitePagesAction.bind(null, id)} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  <label htmlFor="pages">Or upload saved pages</label>
+                  <input id="pages" type="file" name="pages" accept=".html,.htm,text/html" multiple required />
+                  <button>Read uploaded pages</button>
+                </form>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       <div className="card" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {["NEW", "CONCEPTS_IN_REVIEW", "READY_TO_INVITE"].includes(client.stage) && (
           <form action={requestConceptsAction.bind(null, id)}><button className="primary">{client.stage === "NEW" ? "Generate concepts" : "Regenerate concepts"}</button></form>
@@ -59,12 +94,12 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         <form action={holdClientAction.bind(null, id)}><button>Put on hold</button></form>
       </div>
 
-      {client.concepts.some((c) => findSiteDir(themeSlug({ name: c.name, client }))) && (
+      {client.concepts.some((c) => conceptHasSite({ ...c, client })) && (
         <div className="card">
           <h3>Full websites</h3>
           <p className="muted">The real WordPress sites built for each concept, every page clickable. The contact form here goes to the thank-you page and sends nothing.</p>
           <p style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {client.concepts.filter((c) => findSiteDir(themeSlug({ name: c.name, client }))).map((c) => (
+            {client.concepts.filter((c) => conceptHasSite({ ...c, client })).map((c) => (
               <a key={c.id} className="btn primary" href={`/admin/site/${c.id}/`} target="_blank">Open {c.name} website</a>
             ))}
           </p>
