@@ -149,7 +149,7 @@ export function renderCivic(c: SiteContent) {
       : `<dl class="hero-card">${c.address ? `<dt>Office</dt><dd>${t(c.address.line1)}<br>${t(c.address.line2)}</dd>` : ""}${c.phone ? `<dt>Call</dt><dd>${t(c.phone.display)}</dd>` : ""}${c.spanish ? "<dt>Languages</dt><dd>English and Spanish</dd>" : ""}</dl>`;
 
   const stats = c.stats.length >= 2
-    ? `<section class="record" aria-label="Selected results"><div class="wrap" style="--n:${c.stats.length}">${c.stats.map((s) => `<div class="item"><div class="num">${t(s.value)}</div><div class="what">${t(s.label)}</div></div>`).join("")}</div></section>
+    ? `<section data-review="RESULTS" class="record" aria-label="Selected results"><div class="wrap" style="--n:${c.stats.length}">${c.stats.map((s) => `<div class="item"><div class="num">${t(s.value)}</div><div class="what">${t(s.label)}</div></div>`).join("")}</div></section>
        ${c.law ? `<div class="wrap fine" style="padding-top:12px">Prior results do not guarantee a similar outcome.</div>` : ""}`
     : "";
 
@@ -175,7 +175,7 @@ export function renderCivic(c: SiteContent) {
   </nav>
 </div></header>
 <main id="main">
-<section class="hero"><div class="wrap">
+<section data-review="HERO" class="hero"><div class="wrap">
   <div class="hero-copy">
     ${c.phone ? `<a class="consult" href="${c.phone.href}">${t(c.offer.line)}: <span style="white-space:nowrap">${t(c.phone.display)}</span></a>` : ""}
     <h1>${t(c.hero.headline)}</h1>
@@ -188,19 +188,19 @@ export function renderCivic(c: SiteContent) {
   ${heroSide}
 </div></section>
 ${stats}
-${c.services.length ? `<section class="section" id="services"><div class="wrap">
+${c.services.length ? `<section data-review="SERVICES" class="section" id="services"><div class="wrap">
   <div class="head"><h2>${t(W.services)}.</h2>${c.intro ? `<p>${t(c.intro)}</p>` : ""}</div>
   ${services}
 </div></section>` : ""}
-${c.team.length ? `<section class="section" id="team" style="padding-top:${c.services.length ? 0 : 120}px"><div class="wrap">
+${c.team.length ? `<section data-review="TEAM" class="section" id="team" style="padding-top:${c.services.length ? 0 : 120}px"><div class="wrap">
   <div class="head"><h2>${t(W.team)}.</h2></div>
   <div class="people">${c.team.map((m) => `<div class="person"><div class="tile">${m.photo ? `<img src="${esc(m.photo)}" alt="" loading="lazy" width="360" height="430">` : `<span class="mono" aria-hidden="true">${esc(m.initials)}</span>`}</div><b>${t(m.name)}</b><span>${t(m.role)}</span></div>`).join("")}</div>
 </div></section>` : ""}
-${q1 ? `<section class="section words" id="words"><div class="wrap grid">
+${q1 ? `<section data-review="TESTIMONIALS" class="section words" id="words"><div class="wrap grid">
   <div><h2>Testimonials.</h2><blockquote>“${t(q1.quote)}”</blockquote><cite>${t(q1.author)}</cite></div>
   <div>${qs.slice(0, 2).map((q) => `<div class="quote2"><p>“${t(q.quote)}”</p><cite>${t(q.author)}</cite></div>`).join("")}</div>
 </div></section>` : ""}
-<section class="visit" id="contact">
+<section data-review="CONTACT" class="visit" id="contact">
   ${visitPhoto ? `<div class="bg" role="img" aria-label="${t(visitPhoto.alt)}" style="background-image:url('${esc(visitPhoto.src)}')"></div>` : ""}
   <div class="wrap">
     ${c.offer.has ? `<div class="eyebrow">${t(c.offer.label)}</div>` : ""}
@@ -214,6 +214,6 @@ ${q1 ? `<section class="section words" id="words"><div class="wrap grid">
   </div>
 </section>
 </main>
-<footer><div class="wrap">${lockup(c, true)}<span style="max-width:44em">${t(c.disclaimer ?? (c.law ? "Attorney advertising. Prior results do not guarantee a similar outcome." : `© ${c.legalName}`))}</span></div></footer>
+<footer data-review="FOOTER"><div class="wrap">${lockup(c, true)}<span style="max-width:44em">${t(c.disclaimer ?? (c.law ? "Attorney advertising. Prior results do not guarantee a similar outcome." : `© ${c.legalName}`))}</span></div></footer>
 ${tail}`;
 }

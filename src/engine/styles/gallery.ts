@@ -122,7 +122,7 @@ export function renderGallery(c: SiteContent) {
   </nav>
 </div></header>
 <main id="main">
-<section class="hero${heroPhoto ? "" : " plain"}">
+<section data-review="HERO" class="hero${heroPhoto ? "" : " plain"}">
   ${heroPhoto ? `<div class="ph" role="img" aria-label="${t(heroPhoto.alt)}" style="background-image:url('${esc(heroPhoto.src)}')"></div>` : `<div class="glow"></div>`}
   <div class="wrap">
     ${c.phone ? `<a class="label consult" href="${c.phone.href}">${t(c.offer.line)}: <span style="white-space:nowrap">${t(c.phone.display)}</span></a>` : ""}
@@ -132,25 +132,25 @@ export function renderGallery(c: SiteContent) {
     ${stats.length >= 2 ? `<div class="row" style="--n:${stats.length}">${stats.map((s) => `<div><b>${t(s.value)}</b><span>${t(s.label)}</span></div>`).join("")}</div>` : ""}
   </div>
 </section>
-${c.services.length ? `<section class="index" id="services"><div class="wrap">
+${c.services.length ? `<section data-review="SERVICES" class="index" id="services"><div class="wrap">
   <div class="top"><h2 class="disp">${t(W.services)}.</h2>${c.intro ? `<p>${t(c.intro)}</p>` : ""}</div>
   <div class="cols" style="--n:${groups.length}">${groups.map((g) => `<div>${g.title ? `<h3>${t(g.title)}</h3>` : ""}<ul>${g.items.map((s) => `<li>${t(s.name)}</li>`).join("")}</ul></div>`).join("")}</div>
 </div></section>` : ""}
-${c.stats.length >= 2 ? `<section class="results" id="results"><div class="wrap grid">
+${c.stats.length >= 2 ? `<section data-review="RESULTS" class="results" id="results"><div class="wrap grid">
   <div><h2 class="disp">Results.</h2></div>
   <div>${c.stats.map((s) => `<div class="res"><div class="n">${t(s.value)}</div><div class="d">${t(s.label)}</div></div>`).join("")}
   ${c.law ? `<p class="label" style="margin-top:22px;letter-spacing:.04em;text-transform:none;color:var(--muted-2)">Prior results do not guarantee a similar outcome.</p>` : ""}</div>
 </div></section>` : ""}
-${strip.length ? `<section class="partners" id="team"><div class="wrap">
+${strip.length ? `<section data-review="TEAM" class="partners" id="team"><div class="wrap">
   <div class="top"><h2 class="disp">${t(W.team)}.</h2>${c.team.length > strip.length ? `<span class="label">${strip.length} of ${c.team.length}</span>` : ""}</div>
   <div class="strip" style="--n:${Math.max(4, strip.length)}">${strip.map((m) => `<figure><div class="pic">${m.photo ? `<img src="${esc(m.photo)}" alt="" loading="lazy" width="360" height="430">` : `<span class="ini" aria-hidden="true">${esc(m.initials)}</span>`}</div><figcaption>${t(m.name)}<span>${t(m.role)}</span></figcaption></figure>`).join("")}</div>
 </div></section>` : ""}
-${q ? `<section class="feature"><div class="wrap">
+${q ? `<section data-review="TESTIMONIALS" class="feature"><div class="wrap">
   <h2 class="label">Testimonials</h2>
   <blockquote>“${t(q.quote)}”</blockquote>
   <p>${t(q.author)}</p>
 </div></section>` : ""}
-<section class="contact" id="contact">
+<section data-review="CONTACT" class="contact" id="contact">
   ${contactPhoto ? `<div class="ph" role="img" aria-label="${t(contactPhoto.alt)}" style="background-image:url('${esc(contactPhoto.src)}')"></div>` : ""}
   <div class="wrap">
     ${c.offer.has ? `<div class="label">${t(c.offer.label)}</div>` : ""}
@@ -160,6 +160,6 @@ ${q ? `<section class="feature"><div class="wrap">
   </div>
 </section>
 </main>
-<footer><div class="wrap"><span>${t(c.legalName)}</span><span style="max-width:44em">${t(c.disclaimer ?? (c.law ? "Attorney advertising." : ""))}</span></div></footer>
+<footer data-review="FOOTER"><div class="wrap"><span>${t(c.legalName)}</span><span style="max-width:44em">${t(c.disclaimer ?? (c.law ? "Attorney advertising." : ""))}</span></div></footer>
 ${tail}`;
 }

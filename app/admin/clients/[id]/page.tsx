@@ -7,7 +7,8 @@ import { conceptHasSite } from "@/services/siteExport";
 import { portalUrlFrom } from "@/services/caseStudy";
 import { feedbackSummary } from "@/services/portal";
 import { getConfig } from "@/core/config";
-import { approveConceptsAction, draftInviteAction, shareLinkAction, holdClientAction, requestConceptsAction, researchSiteAction, setWebsiteAction, uploadSitePagesAction, viewAsClientAction } from "../../actions";
+import { watermarkCode } from "@/services/protect";
+import { extendLinksAction, revokeLinksAction, approveConceptsAction, draftInviteAction, shareLinkAction, holdClientAction, requestConceptsAction, researchSiteAction, setWebsiteAction, uploadSitePagesAction, viewAsClientAction } from "../../actions";
 
 // Saving the website audits it during the request.
 export const maxDuration = 60;
@@ -24,6 +25,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
       messages: { orderBy: { createdAt: "desc" } },
       sources: true,
       audits: { orderBy: { createdAt: "desc" }, take: 1 },
+      portal: { orderBy: { createdAt: "desc" } },
     },
   });
   if (!client) notFound();
@@ -152,6 +154,25 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         </div>
       )}
 
+      {client.portal.length > 0 && (() => {
+        const now = new Date();
+        const live = client.portal.filter((a) => !a.revokedAt && a.expiresAt > now);
+        const views = client.portal.reduce((n, a) => n + a.viewCount, 0);
+        return (
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Preview links</h3>
+            <p className="muted" style={{ fontSize: 13 }}>
+              {live.length ? `${live.length} live, open until ${new Date(Math.max(...live.map((a) => +a.expiresAt))).toISOString().slice(0, 10)}` : "None live: the client sees “Link expired”"} · {views} views{client.portal.find((a) => a.lastViewedAt) ? `, last ${client.portal.filter((a) => a.lastViewedAt).sort((a, b) => +b.lastViewedAt! - +a.lastViewedAt!)[0].lastViewedAt!.toISOString().slice(0, 16).replace("T", " ")} UTC` : ""}.
+              Every page is watermarked with their name and the link&apos;s code ({client.portal.map((a) => watermarkCode(a.id)).slice(0, 4).join(", ")}), so a leaked screenshot shows whose link it came from.
+            </p>
+            <div className="form-row">
+              <form action={extendLinksAction.bind(null, id)}><button>Give them 14 more days</button></form>
+              {live.length > 0 && <form action={revokeLinksAction.bind(null, id)}><button>Turn off all links</button></form>}
+            </div>
+          </div>
+        );
+      })()}
+
       {client.audits[0] && (() => {
         const r: any = client.audits[0].report;
         return (
@@ -183,9 +204,12 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
           {summary.map((c) => (
             <div key={c.concept} style={{ marginBottom: 12 }}>
               <strong>{c.concept}</strong>{client.favoriteConceptId && client.concepts.find((x) => x.id === client.favoriteConceptId)?.name === c.concept ? " ★ favorite" : ""}
-              {c.overall && <div className="muted">Overall: {c.overall.rating ?? "-"}/5 {c.overall.comment}</div>}
+              <span className="muted"> · {c.approved} of {c.total} approved{c.changes ? `, ${c.changes} need changes` : ""}</span>
+              {c.overall && (c.overall.verdict || c.overall.comment) && <div className="muted">Overall: {c.overall.verdict === "APPROVED" ? "✓ looks good" : c.overall.verdict === "CHANGES" ? "✎ needs changes" : ""} {c.overall.comment}</div>}
               <table><tbody>{c.sections.map((s) => (
-                <tr key={s.section}><td>{s.section}</td><td>{s.rating ? `${s.rating}/5` : "-"}</td><td>{s.comment ?? ""}</td></tr>
+                <tr key={s.section}><td>{s.section}</td>
+                  <td>{s.verdict === "APPROVED" ? <span style={{ color: "var(--ok)" }}>✓ Looks good</span> : s.verdict === "CHANGES" ? <span style={{ color: "var(--warn)" }}>✎ Needs changes</span> : s.rating ? `${s.rating}/5` : <span className="muted">not reviewed</span>}</td>
+                  <td>{s.comment ?? ""}</td></tr>
               ))}</tbody></table>
             </div>
           ))}

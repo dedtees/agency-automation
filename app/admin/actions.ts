@@ -183,3 +183,17 @@ export async function shareLinkAction(clientId: string) {
   await transition(db, clientId, "INVITE_SENT", { actor: "owner", allowNoop: true });
   redirect(`/admin/clients/${clientId}?link=${encodeURIComponent(token)}`);
 }
+
+// ---- Preview links --------------------------------------------------------------
+
+export async function extendLinksAction(clientId: string) {
+  const { extendPortalLinks } = await import("@/services/portal");
+  await extendPortalLinks(db, clientId, 14);
+  revalidatePath(`/admin/clients/${clientId}`);
+}
+
+export async function revokeLinksAction(clientId: string) {
+  const { revokePortalLinks } = await import("@/services/portal");
+  await revokePortalLinks(db, clientId);
+  revalidatePath(`/admin/clients/${clientId}`);
+}

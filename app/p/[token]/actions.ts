@@ -7,7 +7,7 @@ import type { OfferKind } from "@/core/types";
 import { startCheckout } from "@/services/orders";
 import { chooseFavorite, submitFeedback } from "@/services/portal";
 
-export async function saveFeedbackAction(token: string, input: { conceptId: string; sectionId?: string | null; rating?: number; comment?: string }) {
+export async function saveFeedbackAction(token: string, input: { conceptId: string; sectionId?: string | null; rating?: number; verdict?: "APPROVED" | "CHANGES"; comment?: string }) {
   await submitFeedback(db, token, input);
   revalidatePath(`/p/${token}`);
 }

@@ -136,7 +136,7 @@ export function renderMainStreet(c: SiteContent) {
   </nav>
 </div></header>
 <main id="main">
-<section class="hero">
+<section data-review="HERO" class="hero">
   ${heroPhoto ? `<div class="ph" role="img" aria-label="${t(heroPhoto.alt)}" style="background-image:url('${esc(heroPhoto.src)}')"></div>` : `<div class="ph plain"></div>`}
   <div class="wrap">
     <div class="panel">
@@ -148,23 +148,23 @@ export function renderMainStreet(c: SiteContent) {
     ${c.phone ? `<aside class="side"><div class="kicker">${t(c.offer.has ? c.offer.label : "Call us")}</div><a class="tel" href="${c.phone.href}">${t(c.phone.display)}</a><p>Call or send us a note.${c.spanish ? " Se habla español." : ""}</p></aside>` : ""}
   </div>
 </section>
-${c.services.length ? `<section class="section" id="services"><div class="wrap">
+${c.services.length ? `<section data-review="SERVICES" class="section" id="services"><div class="wrap">
   <div class="sec-head"><h2>${t(W.services)}.</h2>${c.intro ? `<p>${t(c.intro)}</p>` : ""}</div>
   ${cards.length
     ? `<div class="cards">${cards.map((s) => `<div class="card"><h3>${t(s.name)}</h3><p>${t(s.blurb)}</p></div>`).join("")}</div>`
     : `<div class="chips">${c.services.slice(0, 24).map((s) => `<a href="#contact">${t(s.name)}</a>`).join("")}</div>`}
 </div></section>` : ""}
-${stats.length >= 2 ? `<section class="results" aria-label="Selected results"><div class="wrap" style="--n:${stats.length}">${stats.map((s) => `<div class="r"><b>${t(s.value)}</b><span>${t(s.label)}</span></div>`).join("")}</div></section>
+${stats.length >= 2 ? `<section data-review="RESULTS" class="results" aria-label="Selected results"><div class="wrap" style="--n:${stats.length}">${stats.map((s) => `<div class="r"><b>${t(s.value)}</b><span>${t(s.label)}</span></div>`).join("")}</div></section>
 ${c.law ? `<div class="wrap fine">Prior results do not guarantee a similar outcome.</div>` : ""}` : ""}
-${stories.length ? `<section class="section stories" id="stories" style="margin-top:${stats.length >= 2 ? 110 : 0}px"><div class="wrap">
+${stories.length ? `<section data-review="TESTIMONIALS" class="section stories" id="stories" style="margin-top:${stats.length >= 2 ? 110 : 0}px"><div class="wrap">
   <div class="sec-head"><h2>Testimonials.</h2></div>
   <div class="grid" style="--n:${stories.length}">${stories.map((q) => `<div class="story"><blockquote>“${t(q.quote)}”</blockquote><div class="by"><b>${t(q.author)}</b></div></div>`).join("")}</div>
 </div></section>` : ""}
-${c.team.length ? `<section class="section" id="team"><div class="wrap">
+${c.team.length ? `<section data-review="TEAM" class="section" id="team"><div class="wrap">
   <div class="sec-head"><h2>${t(W.team)}.</h2></div>
   <div class="team">${c.team.map((m) => `<div class="tm"><div class="ph">${m.photo ? `<img src="${esc(m.photo)}" alt="" loading="lazy" width="360" height="430">` : `<span class="ini" aria-hidden="true">${esc(m.initials)}</span>`}</div><b>${t(m.name)}</b><span>${t(m.role)}</span></div>`).join("")}</div>
 </div></section>` : ""}
-<section id="contact"><div class="wrap">
+<section data-review="CONTACT" id="contact"><div class="wrap">
   <div class="grid visit${visitPhoto ? "" : " solo"}">${visitPhoto ? `<div class="ph" role="img" aria-label="${t(visitPhoto.alt)}" style="background-image:url('${esc(visitPhoto.src)}')"></div>` : ""}
     <div class="info">
       ${c.offer.has ? `<div class="kicker">${t(c.offer.label)}</div>` : ""}
@@ -180,6 +180,6 @@ ${c.team.length ? `<section class="section" id="team"><div class="wrap">
   </div>
 </div></section>
 </main>
-<footer><div class="wrap"><span>${t(c.legalName)}</span><span style="max-width:44em">${t(c.disclaimer ?? (c.law ? "Attorney advertising." : ""))}</span></div></footer>
+<footer data-review="FOOTER"><div class="wrap"><span>${t(c.legalName)}</span><span style="max-width:44em">${t(c.disclaimer ?? (c.law ? "Attorney advertising." : ""))}</span></div></footer>
 ${tail}`;
 }

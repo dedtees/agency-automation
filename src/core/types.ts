@@ -71,10 +71,14 @@ export const IntakeRecordSchema = z.object({
 });
 export type IntakeRecord = z.infer<typeof IntakeRecordSchema>;
 
+export const SECTION_VERDICTS = ["APPROVED", "CHANGES"] as const;
+export type SectionVerdict = (typeof SECTION_VERDICTS)[number];
+
 export const FeedbackInputSchema = z.object({
   conceptId: z.string(),
   sectionId: z.string().nullable().optional(),
   rating: z.number().int().min(1).max(5).optional(),
+  verdict: z.enum(SECTION_VERDICTS).optional(),
   comment: z.string().max(4000).optional(),
 });
 export type FeedbackInput = z.infer<typeof FeedbackInputSchema>;

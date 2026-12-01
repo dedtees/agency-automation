@@ -6,6 +6,7 @@ import { db } from "@/core/db";
 import { themeSlug } from "@/integrations/templates/wp/theme";
 import { findPreview, PREVIEW_VIEWS } from "@/research/previews";
 import { resolvePortal } from "@/services/portal";
+import { PROTECTED_HEADERS } from "@/services/protect";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ token: string; conceptId: string; view: string }> }) {
   const { token, conceptId, view } = await params;
@@ -17,7 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
     const file = findPreview(themeSlug(c), view as (typeof PREVIEW_VIEWS)[number]);
     if (!file) return new Response("Not found", { status: 404 });
     const img = await readFile(file);
-    return new Response(img, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=300" } });
+    return new Response(img, { headers: { ...PROTECTED_HEADERS, "content-type": "image/jpeg", "content-disposition": "inline" } });
   } catch {
     return new Response("Not found", { status: 404 });
   }

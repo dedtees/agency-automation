@@ -25,3 +25,12 @@ pre { white-space: pre-wrap; font-size:13px; background:#fafafa; padding:8px; bo
 .form-row > label { display:grid; gap:4px; font-size:13px; color:var(--muted); }
 .form-row > button { flex: 0 0 auto; }
 button:disabled { opacity:.5; cursor:not-allowed; }
+.review { margin: 0 0 18px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+.review.ok { border-color: #b7dfc2; background: #f3fbf5; }
+.review.change { border-color: #f0d48a; background: #fffaf0; }
+.review-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.review textarea { margin-top: 8px; }
+button.tick { font-size: 14px; padding: 6px 12px; }
+button.tick.on.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+button.tick.on.change { background: #b7791f; border-color: #b7791f; color: #fff; }
+.progress { font-size: 13px; color: var(--muted); }

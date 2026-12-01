@@ -9,6 +9,8 @@ import { loadPortal, PortalAccessError } from "@/services/portal";
 import { SectionPreview } from "../../components/SectionPreview";
 import { checkoutAction, favoriteAction } from "./actions";
 import { SectionFeedback } from "./SectionFeedback";
+import { PreviewGuard } from "./PreviewGuard";
+import { GUARD_SCRIPT, watermarkBackground, watermarkCode } from "@/services/protect";
 
 export const dynamic = "force-dynamic";
 const money = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 0 })}`;
@@ -28,15 +30,28 @@ export default async function Portal({ params, searchParams }: { params: Promise
 
   return (
     <main>
+      <PreviewGuard background={watermarkBackground({ business: client.businessName, agency: cfg.agencyName, code: watermarkCode(client.access.id) })}
+        label={`PREVIEW · ${client.businessName} · ${watermarkCode(client.access.id)}`} script={GUARD_SCRIPT} />
       {preview === "1" && <div className="card" style={{ borderColor: "var(--warn)" }}>Owner preview. This is what the client sees; ratings you leave here are saved as theirs.</div>}
       <h1>Website concepts for {client.businessName}</h1>
       {paid && <div className="card" style={{ borderColor: "var(--ok)" }}>Thanks! Your payment is being confirmed. We'll email you shortly.</div>}
-      <p className="muted">Rate each section, tell us what you'd change, and mark your favorite. Your notes save automatically.</p>
+      <p className="muted">Tick each section: ✓ if it looks good, ✎ if you&apos;d change something (and tell us what). Then mark your favorite. Everything saves as you go, and you can also tick sections right on each website.</p>
+      {!paidOrder && (
+        <p className="muted" style={{ fontSize: 13 }}>
+          A private preview for {client.businessName}, open until {client.access.expiresAt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" })}. The designs are {cfg.agencyName}&apos;s work, shared with you to choose from; the website files are yours once you buy.
+        </p>
+      )}
 
       {client.concepts.map((c) => (
         <section key={c.id} className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <div><h2 style={{ margin: 0 }}>{c.name}</h2><span className="muted">{c.styleDirection}</span></div>
+            <div><h2 style={{ margin: 0 }}>{c.name}</h2><span className="muted">{c.styleDirection}</span>
+              {(() => {
+                const done = c.sections.filter((s) => fb(c.id, s.id)?.verdict);
+                const changes = done.filter((s) => fb(c.id, s.id)?.verdict === "CHANGES").length;
+                return <div className="progress">{done.length} of {c.sections.length} sections reviewed{changes ? ` · ${changes} to change` : ""}</div>;
+              })()}
+            </div>
             {client.favoriteConceptId === c.id
               ? <span className="pill owner">★ Your favorite</span>
               : <form action={favoriteAction.bind(null, token, c.id)}><button>Make this my favorite</button></form>}
@@ -51,7 +66,7 @@ export default async function Portal({ params, searchParams }: { params: Promise
               ) : (
                 <div>
                   <strong>See your home page in this style</strong>
-                  <div className="muted" style={{ fontSize: 13 }}>The full home page with your attorneys, results and photos. Open it on your laptop or phone.</div>
+                  <div className="muted" style={{ fontSize: 13 }}>The full home page, with your own details. Open it on your laptop or phone, and tick each part right on the page.</div>
                 </div>
               )}
               <a className="btn primary" href={`/p/${token}/site/${c.id}/`} target="_blank" rel="noopener">Open the website</a>
@@ -80,11 +95,11 @@ export default async function Portal({ params, searchParams }: { params: Promise
             return (
               <div key={s.id} id={`${c.id}-${s.previewAnchor}`}>
                 <SectionPreview kind={s.kind} title={s.title} content={s.content} palette={c.palette as any} />
-                <SectionFeedback token={token} conceptId={c.id} sectionId={s.id} rating={f?.rating ?? null} comment={f?.comment ?? null} />
+                <SectionFeedback token={token} conceptId={c.id} sectionId={s.id} verdict={(f?.verdict as any) ?? null} comment={f?.comment ?? null} label={s.title} />
               </div>
             );
           })}
-          <SectionFeedback token={token} conceptId={c.id} sectionId={null} rating={fb(c.id, null)?.rating ?? null} comment={fb(c.id, null)?.comment ?? null} label="Overall" />
+          <SectionFeedback token={token} conceptId={c.id} sectionId={null} verdict={(fb(c.id, null)?.verdict as any) ?? null} comment={fb(c.id, null)?.comment ?? null} label="Overall" />
         </section>
       ))}
 

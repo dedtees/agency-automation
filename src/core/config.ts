@@ -22,7 +22,8 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
     /** Eric must approve generated concepts before a client can see them. */
     conceptsRequireApproval: bool(env.CONCEPTS_REQUIRE_APPROVAL, true),
     conceptsPerClient: int(env.CONCEPTS_PER_CLIENT, 3),
-    portalLinkDays: int(env.PORTAL_LINK_DAYS, 30),
+    /** How long a client's private preview link stays open. Short enough to create urgency and limit sharing. */
+    portalLinkDays: int(env.PORTAL_LINK_DAYS, 21),
 
     /** Where generated themes, packages and preview screenshots are written. */
     /** On Vercel only /tmp is writable, so files written there don't outlive the request's instance. */

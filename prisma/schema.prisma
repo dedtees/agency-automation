@@ -138,6 +138,8 @@ model Feedback {
   sectionId String?
   section   Section? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   rating    Int?
+  /// enum: SectionVerdict. The client's tick on this section: APPROVED, or CHANGES (with what to change in comment).
+  verdict   String?
   comment   String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -154,6 +156,8 @@ model PortalAccess {
   expiresAt    DateTime
   revokedAt    DateTime?
   lastViewedAt DateTime?
+  /// Page and site views through this link, for spotting a link passed around.
+  viewCount    Int       @default(0)
   createdAt    DateTime  @default(now())
 }
 
