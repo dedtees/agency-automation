@@ -29,6 +29,17 @@ export const ClientProfileSchema = z.object({
   payments: z.object({ label: z.string(), url: z.string(), note: z.string().optional() }).optional(),
   social: z.array(Link).default([]),
   disclaimer: z.string().optional(),
+  /**
+   * The client's own words for what their homepage leads with. Filled from the site
+   * audit (research/voice) when research doesn't set it, and used verbatim by concepts.
+   */
+  voice: z.object({
+    offer: z.string().optional(),        // "Free consultation"
+    offerCta: z.string().optional(),     // button text, "Get Free Consultation"
+    offerLine: z.string().optional(),    // lead line before the phone number, "Get a free consultation"
+    offerNote: z.string().optional(),    // supporting line, "Contact us today! We are here for you."
+    headline: z.string().optional(),     // their main heading
+  }).optional(),
   /** Things the client should confirm before launch (conflicting facts found during research). */
   toConfirm: z.array(z.string()).default([]),
   /** Repo-relative folder with a full site build (content.json + assets/), e.g. case-studies/<slug>/site. */

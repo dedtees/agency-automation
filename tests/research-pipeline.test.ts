@@ -23,7 +23,10 @@ describe("research → concepts → WordPress packages", () => {
     const c = await db.client.create({ data: { businessName: "Savo Schalk Corsini Warner Gillespie O'Grodnick & Fisher", email: "info@centraljerseylaw.com", website: "https://centraljerseylaw.com/" } });
     const audit = await auditClientSite(db, c.id, loadSnapshot("case-studies/central-jersey-law/snapshot"));
     expect(audit).toMatchObject({ phpVersion: "7.4.33", critical: 1 });
-    await setClientProfile(db, c.id, JSON.parse(readFileSync("case-studies/central-jersey-law/profile.json", "utf8")));
+    const researched = JSON.parse(readFileSync("case-studies/central-jersey-law/profile.json", "utf8"));
+    delete researched.voice; // as if research hadn't written the lead offer down: the audit supplies it
+    await setClientProfile(db, c.id, researched);
+    expect((await db.client.findUniqueOrThrow({ where: { id: c.id } })).profile).toMatchObject({ voice: { offerCta: "Get Free Consultation", offer: "Free consultation" } });
 
     await requestConcepts(db, c.id);
     await runDueJobs(db);

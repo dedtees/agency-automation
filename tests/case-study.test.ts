@@ -60,6 +60,18 @@ describe("bundled case study", () => {
     expect((await refreshCaseStudy(db, "central-jersey-law")).status).toBe("current");
   });
 
+  it("on deploy, picks up copy changes (like the lead offer) even when the directions are the same", async () => {
+    const r = await runCaseStudy(db, caseStudyDir("central-jersey-law"), { approve: true });
+    // What production had: the same three directions with the earlier hero copy and no voice in the profile.
+    const hero = await db.section.findFirstOrThrow({ where: { concept: { clientId: r.client.id, name: "Civic" }, kind: "HERO" } });
+    await db.section.update({ where: { id: hero.id }, data: { content: { ...(hero.content as any), primaryCta: { label: "Schedule a consultation", href: "#contact" } } } });
+    const res = await refreshCaseStudy(db, "central-jersey-law");
+    expect(res.status).toBe("refreshed");
+    const civic = await db.concept.findFirstOrThrow({ where: { clientId: r.client.id, name: "Civic", status: "APPROVED" }, include: { sections: true } });
+    expect((civic.sections.find((s) => s.kind === "HERO")!.content as any).primaryCta.label).toBe("Get Free Consultation");
+    expect((await refreshCaseStudy(db, "central-jersey-law")).status).toBe("current");
+  });
+
   it("leaves a paid case study alone", async () => {
     const r = await runCaseStudy(db, caseStudyDir("central-jersey-law"), { approve: true });
     await db.concept.updateMany({ where: { clientId: r.client.id }, data: { name: "Heritage" } });

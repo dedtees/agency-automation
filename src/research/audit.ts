@@ -6,6 +6,7 @@
 //   analyzeSnapshot(s)   -> structured report + findings
 // Only public URLs are requested, the same ones any browser loads.
 import { phpStatus, TARGET_PHP, type PhpStatus } from "./phpSupport";
+import { extractSiteVoice, type SiteVoice } from "./voice";
 
 export interface HttpResult { status: number; headers: Record<string, string>; body: string }
 
@@ -49,6 +50,8 @@ export interface AuditReport {
     stalePages: { slug: string; modified: string }[];
     latestPostDate: string | null;
   };
+  /** The client's own lead offer and headline (research/voice), carried into new concepts. */
+  voice?: SiteVoice;
   findings: Finding[];
   summary: { critical: number; high: number; medium: number; low: number };
 }
@@ -274,6 +277,7 @@ export function analyzeSnapshot(s: SiteSnapshot, today = new Date()): AuditRepor
       plugins: plugins(html, s.restIndex?.body),
       libraries: libs,
     },
+    voice: extractSiteVoice(html),
     content: {
       title: decode(html.match(/<title>([^<]*)<\/title>/i)?.[1] ?? "") || null,
       metaDescription: metaDescription ? decode(metaDescription) : null,
