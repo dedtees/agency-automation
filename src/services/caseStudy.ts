@@ -8,6 +8,9 @@ import type { Db } from "../core/db";
 import { runImport } from "../intake/importer";
 import { runDueJobs } from "../jobs/queue";
 import { loadSnapshot } from "../research/snapshotFile";
+import { getConfig } from "../core/config";
+import { providers } from "../integrations/registry";
+import { transition } from "../pipeline/engine";
 import { approveConcepts, requestConcepts } from "./concepts";
 import { auditClientSite, setClientProfile } from "./research";
 
@@ -30,7 +33,9 @@ export async function runCaseStudy(db: Db, dir: string, opts: { live?: boolean; 
   await setClientProfile(db, client.id, JSON.parse(readFileSync(join(dir, "profile.json"), "utf8")), "research");
 
   const stage = async () => (await db.client.findUniqueOrThrow({ where: { id: client.id } })).stage;
-  if (["NEW", "CONCEPTS_IN_REVIEW", "READY_TO_INVITE"].includes(await stage())) {
+  // A demo client may already be further along (invited, favorite picked); reloading starts its review over.
+  await transition(db, client.id, "CASE_STUDY_RESET", { actor, allowNoop: true });
+  if (["NEW", "CONCEPTS_IN_REVIEW"].includes(await stage())) {
     await requestConcepts(db, client.id, actor, "researched");
     await runDueJobs(db);
   }
@@ -48,4 +53,34 @@ export async function runCaseStudy(db: Db, dir: string, opts: { live?: boolean; 
 /** The portal link inside a drafted invite email. */
 export function portalUrlFrom(body: string) {
   return body.match(/https?:\/\/\S+\/p\/[\w-]+/)?.[0];
+}
+
+/**
+ * Brings an already-loaded case study up to date after the concept directions
+ * change in code (run on every deploy by scripts/refresh-case-studies.ts).
+ * Regenerates only when the client's current concepts differ from what the
+ * generator now produces, keeps it approved if it was, and never touches a
+ * client that has paid. Nothing is sent: a fresh invite is only drafted.
+ */
+export async function refreshCaseStudy(db: Db, slug: string) {
+  const records = JSON.parse(readFileSync(join(caseStudyDir(slug), "client.json"), "utf8"));
+  const client = await db.client.findFirst({ where: { website: records[0].website }, orderBy: { createdAt: "desc" } });
+  if (!client) return { slug, status: "not-loaded" as const };
+  const expected = (await providers.concepts("researched").generate(client as any, getConfig().conceptsPerClient)).map((d) => d.name);
+  const active = await db.concept.findMany({ where: { clientId: client.id, status: { in: ["DRAFT", "APPROVED"] } }, orderBy: { createdAt: "asc" } });
+  const current = active.map((c) => c.name);
+  if (current.join("|") === expected.join("|")) return { slug, status: "current" as const, concepts: current };
+  if (["PAID", "FULFILLING", "DELIVERED", "LOST"].includes(client.stage)) return { slug, status: "locked" as const, stage: client.stage, concepts: current };
+
+  const wasApproved = active.some((c) => c.status === "APPROVED");
+  await transition(db, client.id, "CASE_STUDY_RESET", { actor: "deploy", allowNoop: true });
+  const reset = await db.client.findUniqueOrThrow({ where: { id: client.id } });
+  if (["NEW", "CONCEPTS_IN_REVIEW"].includes(reset.stage)) {
+    await requestConcepts(db, client.id, "deploy", "researched");
+    await runDueJobs(db);
+  }
+  const after = await db.client.findUniqueOrThrow({ where: { id: client.id } });
+  if (wasApproved && after.stage === "CONCEPTS_IN_REVIEW") await approveConcepts(db, client.id, "deploy");
+  const now = await db.concept.findMany({ where: { clientId: client.id, status: { in: ["DRAFT", "APPROVED"] } }, orderBy: { createdAt: "asc" } });
+  return { slug, status: "refreshed" as const, from: current, concepts: now.map((c) => `${c.name} (${c.status.toLowerCase()})`) };
 }

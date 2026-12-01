@@ -15,7 +15,8 @@ export type PipelineEventType =
   | "FULFILLMENT_COMPLETE"
   | "HOLD"
   | "MARK_LOST"
-  | "REOPEN";
+  | "REOPEN"
+  | "CASE_STUDY_RESET";
 
 /** event -> allowed source stages -> target stage */
 export const TRANSITIONS: Record<PipelineEventType, { from: PipelineStage[] | "*"; to: PipelineStage }> = {
@@ -32,6 +33,8 @@ export const TRANSITIONS: Record<PipelineEventType, { from: PipelineStage[] | "*
   HOLD:                 { from: "*", to: "ON_HOLD" },
   MARK_LOST:            { from: "*", to: "LOST" },
   REOPEN:               { from: ["ON_HOLD", "LOST"], to: "NEW" },
+  // Bundled demo clients only (services/caseStudy): back to review so new concepts can replace old ones.
+  CASE_STUDY_RESET:     { from: ["CONCEPTS_QUEUED", "READY_TO_INVITE", "INVITED", "REVIEWING", "FAVORITE_SELECTED", "CHECKOUT_STARTED", "ON_HOLD"], to: "CONCEPTS_IN_REVIEW" },
 };
 
 export function nextStage(current: PipelineStage, event: PipelineEventType): PipelineStage | null {

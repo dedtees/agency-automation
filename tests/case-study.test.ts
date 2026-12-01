@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { findPreview, findSiteDir } from "../src/research/previews";
-import { caseStudyDir, runCaseStudy } from "../src/services/caseStudy";
+import { caseStudyDir, refreshCaseStudy, runCaseStudy } from "../src/services/caseStudy";
 import { db, resetDb } from "./helpers";
 
 beforeEach(async () => {
@@ -38,6 +38,33 @@ describe("bundled case study", () => {
       expect(findSiteDir(slug)).toMatch(new RegExp(`previews/sites/${slug}$`));
       for (const view of ["desktop", "desktop-fold", "mobile"] as const) expect(findPreview(slug, view)).toBeDefined();
     }
+  });
+
+  it("on deploy, replaces a loaded case study's outdated concepts even after the invite went out, and keeps it approved", async () => {
+    expect((await refreshCaseStudy(db, "central-jersey-law")).status).toBe("not-loaded");
+    const r = await runCaseStudy(db, caseStudyDir("central-jersey-law"), { approve: true });
+    expect((await refreshCaseStudy(db, "central-jersey-law")).status).toBe("current");
+
+    // What production had: the earlier two directions, approved, invite sent.
+    const old = await db.concept.findMany({ where: { clientId: r.client.id, status: "APPROVED" }, orderBy: { createdAt: "asc" } });
+    await db.concept.update({ where: { id: old[0].id }, data: { name: "Heritage" } });
+    await db.concept.update({ where: { id: old[1].id }, data: { name: "Modern Counsel" } });
+    await db.concept.update({ where: { id: old[2].id }, data: { status: "ARCHIVED" } });
+    await db.client.update({ where: { id: r.client.id }, data: { stage: "INVITED" } });
+
+    const res = await refreshCaseStudy(db, "central-jersey-law");
+    expect(res.status).toBe("refreshed");
+    const now = await db.concept.findMany({ where: { clientId: r.client.id, status: { in: ["DRAFT", "APPROVED"] } }, orderBy: { createdAt: "asc" } });
+    expect(now.map((c) => [c.name, c.status])).toEqual([["Civic", "APPROVED"], ["Gallery", "APPROVED"], ["Main Street", "APPROVED"]]);
+    expect((await db.client.findUniqueOrThrow({ where: { id: r.client.id } })).stage).toBe("READY_TO_INVITE");
+    expect((await refreshCaseStudy(db, "central-jersey-law")).status).toBe("current");
+  });
+
+  it("leaves a paid case study alone", async () => {
+    const r = await runCaseStudy(db, caseStudyDir("central-jersey-law"), { approve: true });
+    await db.concept.updateMany({ where: { clientId: r.client.id }, data: { name: "Heritage" } });
+    await db.client.update({ where: { id: r.client.id }, data: { stage: "PAID" } });
+    expect((await refreshCaseStudy(db, "central-jersey-law")).status).toBe("locked");
   });
 
   it("rejects unknown case studies", () => {
