@@ -1,4 +1,5 @@
 import type { SectionKind } from "../../core/types";
+import type { SiteVoice } from "../../research/voice";
 
 export interface ClientBrief {
   businessName: string;
@@ -9,6 +10,8 @@ export interface ClientBrief {
   notes?: string | null;
   /** Researched profile (src/research/profile.ts), when we have one. */
   profile?: unknown;
+  /** Lead offer and wording found on their current website by the latest site audit. */
+  voice?: SiteVoice;
 }
 
 export interface SectionDraft {

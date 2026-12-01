@@ -18,7 +18,12 @@ function sections(b: ClientBrief, variant: number): SectionDraft[] {
   const where = [b.city, b.state].filter(Boolean).join(", ") || "your area";
   const what = b.industry || "services";
   const base: SectionDraft[] = [
-    { kind: "HERO", title: "Hero", content: { headline: `${b.businessName}`, subhead: `Trusted ${what} in ${where}`, cta: "Get a quote" } },
+    // Their current site's own offer and headline, when the audit found them.
+    { kind: "HERO", title: "Hero", content: {
+      headline: b.voice?.headline ?? `${b.businessName}`,
+      subhead: b.voice?.offer ? `${b.voice.offer}. Trusted ${what} in ${where}` : `Trusted ${what} in ${where}`,
+      cta: b.voice?.offerCta ?? (b.voice?.offer ? `Get ${b.voice.offer}` : "Get a quote"),
+    } },
     { kind: "SERVICES", title: "Services", content: { intro: `What ${b.businessName} offers`, items: ["Service one", "Service two", "Service three"] } },
     { kind: "ABOUT", title: "About", content: { body: `${b.businessName} has served ${where} for years. [Replace with real story]` } },
     { kind: "TESTIMONIALS", title: "Testimonials", content: { quotes: ["[Customer quote]", "[Customer quote]"] } },

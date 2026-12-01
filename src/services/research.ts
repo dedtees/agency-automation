@@ -27,6 +27,34 @@ export async function auditClientSite(db: Db, clientId: string, snapshot?: SiteS
   return recordAudit(db, clientId, analyzeSnapshot(snapshot));
 }
 
+/** Normalizes what the owner typed ("example.com", "www.example.com/") to a full URL. */
+export function normalizeWebsite(raw: string) {
+  const t = raw.trim();
+  if (!t) return undefined;
+  const url = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`);
+  if (!url.hostname.includes(".")) throw new Error(`"${raw}" doesn't look like a website address`);
+  return url.toString().replace(/\/$/, "");
+}
+
+/**
+ * Saves the client's current website and audits it right away, so concepts are
+ * written from their own offer and wording. Changes no pipeline stage. An
+ * unreachable site is logged, not thrown: the URL is still saved.
+ */
+export async function setClientWebsite(db: Db, clientId: string, raw: string, actor = "owner") {
+  const website = normalizeWebsite(raw);
+  if (!website) return { website: undefined, audited: false as const };
+  await db.client.update({ where: { id: clientId }, data: { website } });
+  await logEvent(db, clientId, "WEBSITE_SET", { website }, actor);
+  try {
+    await auditClientSite(db, clientId);
+    return { website, audited: true as const };
+  } catch (e: any) {
+    await logEvent(db, clientId, "SITE_AUDIT_FAILED", { website, error: String(e?.message ?? e).slice(0, 300) }, actor);
+    return { website, audited: false as const, error: String(e?.message ?? e) };
+  }
+}
+
 export async function setClientProfile(db: Db, clientId: string, profile: unknown, actor = "owner") {
   const parsed = ClientProfileSchema.parse(profile);
   // Carry the client's lead offer and headline over from their current site,

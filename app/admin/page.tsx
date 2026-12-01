@@ -5,6 +5,9 @@ import { NEEDS_OWNER } from "@/pipeline/stages";
 import { CASE_STUDIES } from "@/services/caseStudy";
 import { addClientAction, importFileAction, loadCaseStudyAction, loadSampleDataAction, runJobsAction } from "./actions";
 
+// Adding a client with a website audits that site during the request.
+export const maxDuration = 60;
+
 export default async function AdminHome() {
   const [clients, pendingEmails, queuedJobs, lastImports] = await Promise.all([
     db.client.findMany({ orderBy: { updatedAt: "desc" }, include: { sources: { select: { source: true } } } }),
@@ -69,9 +72,11 @@ export default async function AdminHome() {
             <input name="businessName" placeholder="Business name *" required />
             <input name="contactName" placeholder="Contact name" />
             <input name="email" type="email" placeholder="Email" />
+            <input name="website" inputMode="url" placeholder="Current website (e.g. theirfirm.com)" aria-label="Current website" />
             <input name="industry" placeholder="Industry" />
             <input name="city" placeholder="City" />
             <button className="primary">Add</button>
+            <span className="muted" style={{ fontSize: 13 }}>With a website, we audit it right away so the concepts lead with the client's own offer and wording.</span>
           </form>
         </div>
         <div className="card">

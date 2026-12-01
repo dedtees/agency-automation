@@ -180,6 +180,7 @@ export const researchedGenerator: ConceptGenerator = {
   async generate(brief, count) {
     const profile = parseProfile(brief.profile);
     if (!profile) return libraryGenerator.generate(brief, count);
+    if (brief.voice) profile.voice = { ...brief.voice, ...profile.voice };
     return DIRECTIONS.slice(0, Math.max(1, Math.min(count, DIRECTIONS.length))).map((d) => d(profile));
   },
 };
