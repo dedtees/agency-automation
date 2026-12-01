@@ -158,3 +158,13 @@ describe("people pages one level down", () => {
     expect(extractProfile([{ url: "https://ecba.example/", html: card }]).profile.team).toEqual([]);
   });
 });
+
+describe("contact details that belong to the client", () => {
+  it("uses the email on their own domain or home page, never a member's personal one", async () => {
+    const { extractProfile } = await import("../src/research/extract");
+    const home = `<html><body><p>Welcome</p></body></html>`;
+    const officers = `<html><head><title>Executive Committee</title></head><body><a href="mailto:jane@doe-law.example">Email Jane</a><a href="mailto:office@ecba.example">Office</a></body></html>`;
+    expect(extractProfile([{ url: "https://ecba.example/", html: home }, { url: "https://ecba.example/page/177", html: officers }]).profile.email).toBe("office@ecba.example");
+    expect(extractProfile([{ url: "https://ecba.example/", html: home }, { url: "https://ecba.example/page/177", html: officers.replace(/<a href="mailto:office[^]*?<\/a>/, "") }]).profile.email).toBeUndefined();
+  });
+});

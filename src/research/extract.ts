@@ -148,7 +148,10 @@ export function extractProfile(pages: Page[]): Extracted {
   const phoneRaw = clean(biz.telephone) || telLinks.sort((a, b) => telLinks.filter((x) => x === b).length - telLinks.filter((x) => x === a).length)[0] || (h.textContent.match(/\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/) ?? [])[0] || "";
   const phone = phoneRaw ? formatPhone(phoneRaw) : "";
   const faxM = clean(biz.faxNumber) || (all.map((r) => r.textContent).join(" ").match(/fax[:\s]*(\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4})/i) ?? [])[1];
-  const email = clean(biz.email).replace(/^mailto:/, "") || all.flatMap((r) => r.querySelectorAll('a[href^="mailto:"]')).map((a) => a.getAttribute("href")!.slice(7).split("?")[0])[0];
+  // Their own address only: one on their domain, else one on the home page. People pages list members' personal emails.
+  const siteHost = new URL(home.url).hostname.replace(/^www\./, "");
+  const mailtos = (r: HTMLElement) => r.querySelectorAll('a[href^="mailto:"]').map((a) => a.getAttribute("href")!.slice(7).split("?")[0].trim()).filter(Boolean);
+  const email = clean(biz.email).replace(/^mailto:/, "") || all.flatMap(mailtos).find((e) => e.toLowerCase().endsWith("@" + siteHost)) || mailtos(h)[0];
   const a = biz.address && typeof biz.address === "object" ? [].concat(biz.address)[0] as any : null;
   const addrM = all.map((r) => clean(r.structuredText.replace(/\n/g, ", "))).join(" ").match(ADDRESS);
   const address = a?.streetAddress
@@ -214,6 +217,11 @@ export function extractProfile(pages: Page[]): Extracted {
     ...teamPages.flatMap((r) => people(r.page, r.root)),
     ...teamPages.filter((r) => r.page !== home).flatMap((r) => rosterPeople(r.root)),
   ], (p) => p.name).slice(0, 40) as { name: string; role: string; photo?: string }[];
+  // A board page's people are trustees even when the page doesn't say so next to each name.
+  for (const r of teamPages) {
+    if (!/trustee/i.test(r.page.url + " " + text(r.root.querySelector("title")))) continue;
+    for (const p of people(r.page, r.root)) { const m = team.find((t) => t.name === p.name.replace(/,?\s+Esq\.?$/i, "")); if (m && !m.role) m.role = "Trustee"; }
+  }
   (team.length ? found : missing).push("team");
 
   // Testimonials
