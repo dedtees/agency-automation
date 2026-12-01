@@ -119,3 +119,30 @@ describe("when the live site blocks automated reading", () => {
     expect(pending.id).toBeTruthy();
   });
 });
+
+describe("an association rather than a firm", () => {
+  it("reads its offerings from the menu, its officers from the roster, and words the site for an association", async () => {
+    const { assoc, assocPages } = await import("./fixtures/association");
+    const { pickLinks } = await import("../src/research/crawl");
+    const { extractProfile } = await import("../src/research/extract");
+    const { buildSiteContent } = await import("../src/engine/content");
+    const { ENGINE_STYLES } = await import("../src/engine");
+    const { checkPage } = await import("../src/engine/check");
+    expect(pickLinks("https://ecba.example/", assoc.home)).toEqual(expect.arrayContaining(["https://ecba.example/page/177", "https://ecba.example/page/BoardofTrustees", "https://ecba.example/page/BarMembership2"]));
+    const { profile, missing } = extractProfile(assocPages());
+    expect(profile.industry).toBe("bar association");
+    expect(profile.serviceGroups![0].groups.map((g) => g.name)).toEqual(["Membership", "Calendar", "24/7 CLE", "Newsletter", "Find a Lawyer", "Bar Foundation"]);
+    expect(profile.team).toEqual(expect.arrayContaining([{ name: "Jane Q. Doe", role: "President", photo: undefined }, { name: "Alicia Gomez", role: "Treasurer", photo: undefined }]));
+    expect(profile.phone).toBe("(732) 555-0199");
+    expect(profile.address).toMatchObject({ street: "87 Main Street, Suite 2", city: "Springfield", state: "NJ" });
+    expect(missing).not.toContain("services");
+    const c = buildSiteContent(ClientProfileSchema.parse(profile));
+    expect(c.law).toBe(false);
+    expect(c.words).toMatchObject({ services: "What we offer", team: "Leadership" });
+    for (const render of Object.values(ENGINE_STYLES)) {
+      const html = render(c);
+      expect(checkPage(html)).toEqual([]);
+      expect(html).not.toMatch(/attorney advertising|prior results|our attorneys/i);
+    }
+  });
+});

@@ -15,8 +15,11 @@ type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 export const RESEARCH_UA = "Mozilla/5.0 (compatible; AgencySiteResearch/1.0; reads public pages for a website redesign)";
 const UA = RESEARCH_UA;
 const PAUSE_MS = process.env.NODE_ENV === "test" ? 0 : 400;
-const WORTH = /about|firm|who-we-are|our-story|attorney|lawyer|team|people|staff|professionals|practice|service|areas|testimonial|review|result|verdict|settlement|contact|location|office/i;
-const SKIP = /\.(pdf|jpe?g|png|gif|webp|svg|zip|docx?)(\?|$)|\/(wp-admin|wp-login|feed|tag|category|author|page\/\d+|cart|checkout|login)\b|#|mailto:|tel:/i;
+const WORTH = /about|firm|who-we-are|our-story|attorney|lawyer|team|people|staff|professionals|practice|service|areas|testimonial|review|result|verdict|settlement|contact|location|office|membership|board|trustee|officer|leadership|executive|committee/i;
+const SKIP = /\.(pdf|jpe?g|png|gif|webp|svg|zip|docx?)(\?|$)|\/(wp-admin|wp-login|feed|tag|category|author|cart|checkout|login)\b|#|mailto:|tel:/i;
+
+/** Blog pagination (/blog/page/2), unless the link's label says it's a real page (/page/177 "Executive Committee"). */
+const PAGINATION = /\/page\/\d+\/?(\?|$)/i;
 
 export function isChallenge(status: number, body: string) {
   return (status === 403 || status === 503 || status === 429) && /cf-chl|challenge-platform|just a moment|verify you are human|attention required|captcha|ddos protection/i.test(body)
@@ -33,24 +36,27 @@ async function get(f: FetchLike, url: string) {
 export function pickLinks(homeUrl: string, html: string, max = 11) {
   const base = new URL(homeUrl);
   const host = base.hostname.replace(/^www\./, "");
-  const links = parse(html).querySelectorAll("a[href]").map((a) => a.getAttribute("href")!.trim()).filter((h) => h && !SKIP.test(h));
+  const links = parse(html).querySelectorAll("a[href]").map((a) => ({ h: a.getAttribute("href")!.trim(), label: a.textContent.replace(/\s+/g, " ").trim() })).filter(({ h, label }) => h && !SKIP.test(h) && !(PAGINATION.test(h) && !WORTH.test(label)));
   const urls = new Set<string>();
-  for (const h of links) {
+  // Some sites use opaque addresses (/page/177), so a link counts when its address or its label says what it is.
+  const labelOf = new Map<string, string>();
+  for (const { h, label } of links) {
     try {
       const u = new URL(h, base);
       if (u.hostname.replace(/^www\./, "") !== host || !/^https?:$/.test(u.protocol)) continue;
       u.hash = ""; u.search = "";
-      if (u.pathname === "/" || !WORTH.test(u.pathname)) continue;
+      if (u.pathname === "/" || !(WORTH.test(u.pathname) || (label.length < 40 && WORTH.test(label)))) continue;
       urls.add(u.href);
+      if (!WORTH.test(u.pathname)) labelOf.set(u.href, label);
     } catch { /* bad href */ }
   }
   const depth = (u: string) => new URL(u).pathname.split("/").filter(Boolean).length;
   // A couple of pages per kind, so ten practice-area pages don't crowd out the team page.
-  const kind = (u: string) => (new URL(u).pathname.match(WORTH)?.[0] ?? "").toLowerCase().replace(/s$/, "");
+  const kind = (u: string) => ((new URL(u).pathname.match(WORTH) ?? labelOf.get(u)?.match(WORTH))?.[0] ?? "").toLowerCase().replace(/s$/, "");
   const perKind = new Map<string, number>();
   return [...urls].sort((a, b) => depth(a) - depth(b)).filter((u) => {
     const k = kind(u); const n = perKind.get(k) ?? 0;
-    if (n >= (/attorney|lawyer|team|people/.test(k) ? 3 : 2)) return false;
+    if (n >= (/attorney|lawyer|team|people|board|trustee|officer|leadership|executive/.test(k) ? 3 : 2)) return false;
     perKind.set(k, n + 1); return true;
   }).slice(0, max);
 }

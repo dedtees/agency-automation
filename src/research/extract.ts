@@ -41,7 +41,7 @@ const typeOf = (x: any) => [].concat(x?.["@type"] ?? []).join(" ");
 
 // ---- people ---------------------------------------------------------------
 
-const ROLE = /\b(managing partner|founding partner|senior partner|name partner|partner|of counsel|senior associate|associate|counsel|attorney|lawyer|paralegal|legal assistant|office manager|owner|founder|co-founder|principal|president|director|manager|dds|dmd|md|cpa|esq\.?)\b/i;
+const ROLE = /\b(managing partner|founding partner|senior partner|name partner|partner|of counsel|senior associate|associate|counsel|attorney|lawyer|paralegal|legal assistant|office manager|owner|founder|co-founder|principal|president|president-elect|vice president|first vice president|second vice president|treasurer|secretary|trustee|chair|chairperson|co-chair|executive director|director|manager|dds|dmd|md|cpa|esq\.?)\b/i;
 const NAME = /^(?:(?:dr|mr|mrs|ms)\.?\s+)?[A-Z][a-zA-Z’'\-]+(?:\s+(?:[A-Z]\.|[A-Z][a-zA-Z’'\-]+|de|del|van|von|da|di|la|le)){1,4}(?:,?\s+(?:Jr\.?|Sr\.?|II|III|IV|Esq\.?))?$/;
 const NOT_NAME = /^(our|the|meet|contact|about|practice|areas?|read|learn|view|more|free|call|home|attorneys?|lawyers?|team|people|staff|services?|testimonials?|reviews?|results?|news|blog|privacy|terms|get|schedule|request|book)\b/i;
 const NOT_PERSON = /\b(we|you|your|our|for|with|and|the|of|law|legal|justice|group|firm|office|offices|results|free|consultation|injury|attorneys?|lawyers?|services?|center|county|court|street|avenue|new|jersey|york)\b/i;
@@ -79,10 +79,48 @@ function people(page: Page, root: HTMLElement) {
   return found;
 }
 
+/** People listed as text ("President: Jane Doe", "Jane Doe, Esq. – Treasurer"), as on leadership and board pages. */
+function rosterPeople(root: HTMLElement) {
+  const found: { name: string; role: string }[] = [];
+  const lines = root.querySelectorAll("li, p, td, tr, h3, h4, div").filter((e) => !e.querySelector("li, p, tr, div")).map((e) => clean(e.structuredText.replace(/\n/g, " ")));
+  for (const l of lines) {
+    if (l.length > 90) continue;
+    let m = l.match(/^([A-Za-z\- ]{3,40}?)\s*[:–—-]\s+(.+)$/);
+    if (m && ROLE.test(m[1]) && !looksLikeName(m[1])) {
+      const name = m[2].replace(/,?\s+Esq\.?$/i, "").trim();
+      if (looksLikeName(name)) { found.push({ name, role: m[1].trim() }); continue; }
+    }
+    m = l.match(/^(.+?),?\s+(?:Esq\.?\s*)?[,–—-]\s+([A-Za-z\- ]{3,40})$/);
+    if (m && ROLE.test(m[2])) {
+      const name = m[1].replace(/,?\s+Esq\.?$/i, "").trim();
+      if (looksLikeName(name)) found.push({ name, role: m[2].trim() });
+    }
+  }
+  return found;
+}
+
+/** The site's main menu: the first list of own-site links near the top that includes Home. Top items with their submenus. */
+function mainMenu(root: HTMLElement) {
+  const lists = root.querySelectorAll("nav ul, header ul, ul").filter((ul) => {
+    if (ul.closest("footer")) return false;
+    const items = ul.childNodes.filter((n): n is HTMLElement => (n as HTMLElement).tagName === "LI");
+    return items.length >= 4 && items.length <= 14 && items.filter((li) => li.querySelector("a")).length >= 4
+      && items.some((li) => /^home$/i.test(text(li.querySelector("a"))) || li.querySelector("a")?.getAttribute("href") === "/");
+  });
+  const ul = lists[0];
+  if (!ul) return [];
+  return ul.childNodes.filter((n): n is HTMLElement => (n as HTMLElement).tagName === "LI").map((li) => ({
+    name: text(li.querySelector("a,span")),
+    covers: li.querySelectorAll("ul a").map(text).filter((t) => t.length > 1 && t.length < 60),
+  })).filter((x) => x.name.length > 2 && x.name.length < 50);
+}
+
 // ---- the extractor --------------------------------------------------------
 
 const ADDRESS = /(\d{1,6}\s+[A-Za-z0-9.'’\- ]+?\b(?:Street|St\.?|Avenue|Ave\.?|Road|Rd\.?|Boulevard|Blvd\.?|Drive|Dr\.?|Lane|Ln\.?|Way|Place|Pl\.?|Court|Ct\.?|Highway|Hwy\.?|Route|Rte\.?|Pike|Parkway|Pkwy\.?|Turnpike|Plaza|Square|Sq\.?)\b\.?(?:,?\s*(?:Suite|Ste\.?|Floor|Fl\.?|Unit|#)\s*[\w-]+)?),?\s+([A-Za-z .'’]+?),\s*([A-Z]{2})\.?\s+(\d{5})/;
 const SKIP_LINK = /^(home|contact( us)?|about( us)?|blog|news|careers|privacy|terms|sitemap|login|pay|payments?|make a payment|español|espanol|more|read more|learn more|view all|all)$/i;
+/** Membership organizations: a bar association, chamber, society. Checked before LAW, since a bar association talks about lawyers everywhere. */
+const ORG = /\b(bar association|bar foundation|chamber of commerce|association|society|federation|alliance|guild|council)\b/i;
 const LAW = /\b(attorney|attorneys|law firm|lawyer|lawyers|esq\.|practice areas?|legal services)\b/i;
 
 export interface Extracted { profile: Partial<ClientProfile> & { legalName: string }; found: string[]; missing: string[] }
@@ -162,12 +200,20 @@ export function extractProfile(pages: Page[]): Extracted {
       .map(text).filter((t) => t.length > 2 && t.length < 70 && !SKIP_LINK.test(t)));
     if (items.length) groups = [{ audience: "", groups: items.map((name) => ({ name, covers: [] })) }];
   }
+  if (!groups.length) {
+    // An organization's offerings are its main menu: Membership, Events, CLE, Find a Lawyer...
+    const menu = mainMenu(h).filter((x) => !SKIP_LINK.test(x.name) && !/^(about|search|log ?in|sign ?in|join|my account|calendar of events)\b/i.test(x.name) && !/^about\b/i.test(x.name));
+    if (menu.length >= 2) groups = [{ audience: "", groups: menu.map((x) => ({ name: x.name, covers: uniq(x.covers) })) }];
+  }
   groups = groups.map((g) => ({ ...g, groups: uniq(g.groups, (x) => x.name).slice(0, 16) }));
   (groups.length ? found : missing).push("services");
 
   // Team
-  const teamPages = roots.filter((r) => /attorney|lawyer|team|people|staff|professionals|our-firm|about/i.test(r.page.url) || r.page === home);
-  const team = uniq(teamPages.flatMap((r) => people(r.page, r.root)), (p) => p.name).slice(0, 40);
+  const teamPages = roots.filter((r) => /attorney|lawyer|team|people|staff|professionals|our-firm|about|board|trustee|officer|leadership|committee|executive/i.test(r.page.url + " " + text(r.root.querySelector("title"))) || r.page === home);
+  const team = uniq([
+    ...teamPages.flatMap((r) => people(r.page, r.root)),
+    ...teamPages.filter((r) => r.page !== home).flatMap((r) => rosterPeople(r.root)),
+  ], (p) => p.name).slice(0, 40) as { name: string; role: string; photo?: string }[];
   (team.length ? found : missing).push("team");
 
   // Testimonials
@@ -220,12 +266,13 @@ export function extractProfile(pages: Page[]): Extracted {
     .filter((u) => /(facebook|linkedin|instagram|twitter|x)\.com\/[^/?#]+|youtube\.com\//i.test(u) && !/sharer|share\?|intent\//i.test(u)))
     .slice(0, 6).map((href) => ({ label: (href.match(/(facebook|linkedin|instagram|twitter|youtube|x)\.com/i)?.[1] ?? "Social").replace(/^./, (c) => c.toUpperCase()), href }));
   const disclaimer = clean(h.querySelectorAll("footer p, footer div, footer span").map(text).find((t) => /attorney advertising|prior results|disclaimer|not legal advice/i.test(t) && t.length < 600));
-  const law = LAW.test(bodyText);
+  const orgKind = (siteName + " " + legalName + " " + title).match(ORG)?.[1];
+  const law = !orgKind && LAW.test(bodyText);
 
   const profile: Extracted["profile"] = {
     legalName, shortName,
     tagline: h1 && h1.length <= 90 && h1.toLowerCase() !== shortName.toLowerCase() ? h1 : undefined,
-    industry: law ? "law firm" : clean(biz["@type"] ? typeOf(biz).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase() : "local business"),
+    industry: orgKind ? orgKind.toLowerCase() : law ? "law firm" : clean(biz["@type"] ? typeOf(biz).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase() : "local business"),
     summary: description || about[0] || "",
     phone, fax: faxM ? formatPhone(faxM) : undefined, email: email || undefined,
     address,

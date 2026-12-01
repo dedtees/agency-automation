@@ -221,6 +221,10 @@ export async function researchPendingClients(db: Db, limit = 5) {
     if (p && (!p.source || p.source.kind === "manual")) continue;
     const r: any = await researchClientSite(db, c.id, { actor: "deploy" }).catch((e) => ({ status: "failed", reason: String(e?.message ?? e) }));
     out.push({ client: c.businessName, status: r.status, from: r.from, pages: r.pages, archivedOn: r.archivedOn, missing: r.missing, reason: r.reason?.slice(0, 400) });
+    if (r.status === "researched") {
+      const p = parseProfile((await db.client.findUnique({ where: { id: c.id }, select: { profile: true } }))?.profile);
+      if (p) console.log(`[research:profile] ${JSON.stringify({ name: p.shortName, industry: p.industry, phone: p.phone, city: p.address.city, offerings: p.serviceGroups.flatMap((g) => g.groups.map((x) => x.name)), team: p.team.map((m) => `${m.name} (${m.role})`).slice(0, 12), testimonials: p.testimonials.length, photos: p.photos.length, logo: p.brand?.logo, color: p.brand?.color, headline: p.tagline ?? p.voice?.headline, about: p.about[0]?.slice(0, 160), toConfirm: p.toConfirm })}`);
+    }
     if (r.outline) for (const o of r.outline) console.log(`[research:outline] ${JSON.stringify(o)}`);
   }
   return out;

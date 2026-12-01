@@ -64,7 +64,8 @@ export function readableOnWhite(hex: string) {
 }
 
 export function buildSiteContent(p: ClientProfile): SiteContent {
-  const law = /law|legal|attorney/i.test(p.industry);
+  const org = /association|society|chamber|federation|alliance|guild|council|foundation/i.test(p.industry);
+  const law = !org && /law|legal|attorney/i.test(p.industry);
   const state = STATES[p.address.state?.toUpperCase()] ?? p.address.state;
   const place = [p.address.city, state].filter(Boolean).join(", ");
   const v = p.voice ?? {};
@@ -79,7 +80,9 @@ export function buildSiteContent(p: ClientProfile): SiteContent {
     descriptor: law ? `Attorneys at law${place ? ` in ${place}` : ""}` : [p.industry.replace(/^./, (c) => c.toUpperCase()), place].filter(Boolean).join(" in "),
     words: law
       ? { services: "Practice areas", team: "Our attorneys", teamOne: "attorney", contact: "Contact us" }
-      : { services: "Services", team: "Our team", teamOne: "person", contact: "Contact us" },
+      : org
+        ? { services: "What we offer", team: "Leadership", teamOne: "officer", contact: "Contact us" }
+        : { services: "Services", team: "Our team", teamOne: "person", contact: "Contact us" },
     phone: p.phone ? { display: p.phone, href: `tel:+1${p.phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "")}` } : undefined,
     fax: p.fax, email: p.email,
     address: p.address.street ? {
