@@ -11,6 +11,8 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
       ?? (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined)
       ?? (env.VERCEL_URL ? `https://${env.VERCEL_URL}` : "http://localhost:3000"),
     agencyName: env.AGENCY_NAME ?? "Your Agency",
+    /** Logo shown across the client portal. Set AGENCY_LOGO_URL to change it, or to "" to show the name instead. */
+    agencyLogo: (env.AGENCY_LOGO_URL ?? "/brand/agency-logo.svg") || undefined,
     agencyFromEmail: env.AGENCY_FROM_EMAIL ?? "hello@example.com",
     /** The agency's physical mailing address (a street address, PO box or registered mailbox). CAN-SPAM requires it in every marketing email; none are sent without it. */
     agencyPostalAddress: env.AGENCY_POSTAL_ADDRESS?.trim() || undefined,

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { GET as siteGET } from "../app/p/[token]/site/[conceptId]/[[...path]]/route";
 import { verifyDownload } from "../src/services/downloads";
 import { createPortalLink, extendPortalLinks, loadPortal, resolvePortal, revokePortalLinks } from "../src/services/portal";
-import { protectHtml, watermarkCode, watermarkText } from "../src/services/protect";
+import { protectHtml } from "../src/services/protect";
 import { db, resetDb } from "./helpers";
 
 const profile = {
@@ -22,29 +22,28 @@ const get = (token: string, conceptId: string, path: string[] = []) => siteGET(n
 beforeEach(resetDb);
 
 describe("preview protection", () => {
-  it("watermarks a page with the client's name and the link's code, and turns off copy, save and print", () => {
+  it("turns off copy, save and print on a page, with no watermark", () => {
     const html = protectHtml("<html><head><title>x</title></head><body><h1>Hi</h1></body></html>", { business: "Bergen <Plumbing>", agency: "Studio", code: "AB12CD" });
-    expect(html).toContain('<div id="preview-wm"');
-    expect(html).toContain("PREVIEW · Bergen &lt;Plumbing&gt; · AB12CD");
+    expect(html).not.toContain("preview-wm");
+    expect(html).not.toContain("Bergen");
     expect(html).toContain("contextmenu");
     expect(html).toMatch(/@media print\{body>\*\{display:none/);
     expect(html.indexOf("preview-guard")).toBeLessThan(html.indexOf("</head>"));
-    expect(watermarkText({ business: "B", agency: "S", code: "X" })).toBe("Preview for B · S · X");
   });
 
-  it("the client's site preview is watermarked for their link, never cached or framed, and counts views", async () => {
+  it("the client's site preview is guarded, never cached or framed, and counts views", async () => {
     const { concept, link } = await setup();
     const res = await get(link.token, concept.id);
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toContain("no-store");
     expect(res.headers.get("x-frame-options")).toBe("SAMEORIGIN");
     expect(res.headers.get("x-robots-tag")).toContain("noindex");
-    const access = await resolvePortal(db, link.token);
     const html = await res.text();
-    expect(html).toContain(`PREVIEW · Bergen Plumbing Co · ${watermarkCode(access.id)}`);
+    expect(html).toContain("contextmenu");
+    expect(html).not.toContain("PREVIEW ·");
     expect(html).toContain("Leak repair");
     expect((await resolvePortal(db, link.token)).viewCount).toBe(1);
-    // Fonts and other assets get the headers but no watermark.
+    // Fonts and other assets get the headers but no guard script.
     const font = await get(link.token, concept.id, ["assets", "fonts", "public-sans.woff2"]);
     expect(font.headers.get("cache-control")).toContain("no-store");
   });

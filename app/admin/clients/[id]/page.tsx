@@ -165,7 +165,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
             <h3 style={{ marginTop: 0 }}>Preview links</h3>
             <p className="muted" style={{ fontSize: 13 }}>
               {live.length ? `${live.length} live, open until ${new Date(Math.max(...live.map((a) => +a.expiresAt))).toISOString().slice(0, 10)}` : "None live: the client sees “Link expired”"} · {views} views{client.portal.find((a) => a.lastViewedAt) ? `, last ${client.portal.filter((a) => a.lastViewedAt).sort((a, b) => +b.lastViewedAt! - +a.lastViewedAt!)[0].lastViewedAt!.toISOString().slice(0, 16).replace("T", " ")} UTC` : ""}.
-              Every page is watermarked with their name and the link&apos;s code ({client.portal.map((a) => watermarkCode(a.id)).slice(0, 4).join(", ")}), so a leaked screenshot shows whose link it came from.
+              Link codes: {client.portal.map((a) => watermarkCode(a.id)).slice(0, 4).join(", ")}.
             </p>
             <div className="form-row">
               <form action={extendLinksAction.bind(null, id)}><button>Give them 14 more days</button></form>
