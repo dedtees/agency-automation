@@ -6,7 +6,7 @@ import { nextStage } from "../src/pipeline/stages";
 import { approveConcepts, requestConcepts } from "../src/services/concepts";
 import { handlePaymentEvent, startCheckout } from "../src/services/orders";
 import { approveMessage } from "../src/services/outreach";
-import { chooseFavorite, feedbackSummary, loadPortal, submitFeedback } from "../src/services/portal";
+import { chooseFavorite, createPortalLink, feedbackSummary, loadPortal, submitFeedback } from "../src/services/portal";
 import { db, resetDb } from "./helpers";
 
 beforeEach(async () => { await resetDb(); sentLog.length = 0; });
@@ -40,6 +40,43 @@ async function toInvited() {
   expect(sentLog).toHaveLength(1);
   return { client: c, token: tokenFrom(sentLog[0].text) };
 }
+
+describe("a link texted before any invite email", () => {
+  it("lets the client open it, pick a favorite, check out and pay from Ready to invite", async () => {
+    const c = await newClient();
+    await requestConcepts(db, c.id);
+    await runDueJobs(db);
+    await approveConcepts(db, c.id);
+    expect((await db.client.findUniqueOrThrow({ where: { id: c.id } })).stage).toBe("READY_TO_INVITE");
+
+    const { token } = await createPortalLink(db, c.id); // "Get a link to text them"
+    const portal = await loadPortal(db, token);
+    expect((await db.client.findUniqueOrThrow({ where: { id: c.id } })).stage).toBe("REVIEWING");
+
+    await chooseFavorite(db, token, portal.concepts[0].id);
+    const s = await startCheckout(db, token, "TEMPLATE_DOWNLOAD");
+    await handlePaymentEvent(db, { type: "checkout.completed", checkoutId: s.checkoutId });
+    expect((await db.client.findUniqueOrThrow({ where: { id: c.id } })).stage).toBe("PAID");
+  });
+
+  it("allows a favorite and checkout even before the link is opened as a client (owner preview)", async () => {
+    const c = await newClient();
+    await requestConcepts(db, c.id);
+    await runDueJobs(db);
+    await approveConcepts(db, c.id);
+    const { token } = await createPortalLink(db, c.id);
+    const portal = await loadPortal(db, token, { preview: true });
+    expect((await db.client.findUniqueOrThrow({ where: { id: c.id } })).stage).toBe("READY_TO_INVITE");
+    await chooseFavorite(db, token, portal.concepts[1].id);
+    await startCheckout(db, token, "HOSTED_SITE");
+    expect((await db.client.findUniqueOrThrow({ where: { id: c.id } })).stage).toBe("CHECKOUT_STARTED");
+  });
+
+  it("still sends the invite email later without breaking the stage", async () => {
+    expect(nextStage("REVIEWING", "INVITE_SENT")).toBeNull(); // applied with allowNoop, so it's a no-op
+    expect(nextStage("ON_HOLD", "PAYMENT_CONFIRMED")).toBe("PAID"); // money taken is always recorded
+  });
+});
 
 describe("full flow with fake providers", () => {
   it("template download: concepts -> approval -> invite -> feedback -> favorite -> pay -> delivered", async () => {

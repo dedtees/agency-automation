@@ -6,6 +6,7 @@ import { runJobsAction } from "./actions";
 import "./admin.css";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "PAWA · Pinpoint Automated Website Agency" };
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@400;500;600&display=swap";
 
@@ -31,7 +32,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       <header className="ad-bar"><div className="ad-wrap">
         <Link href="/admin" className="ad-brand">
           {cfg.agencyLogo ? <img src={cfg.agencyLogo} alt={cfg.agencyName} /> : <strong>{cfg.agencyName}</strong>}
-          <span>Studio</span>
+          <span>PAWA</span>
         </Link>
         <nav>
           <Link href="/admin">Clients</Link>

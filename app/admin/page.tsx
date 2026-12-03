@@ -3,6 +3,7 @@ import { db } from "@/core/db";
 import { CASE_STUDIES } from "@/services/caseStudy";
 import { addClientAction, importFileAction, loadCaseStudyAction, loadSampleDataAction } from "./actions";
 import { PHASES, StagePill, needsOwner, nextStep } from "./stages";
+import { RowLink } from "./RowLink";
 
 // Adding a client with a website audits that site during the request.
 export const maxDuration = 60;
@@ -45,8 +46,8 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     <>
       <div className="page-head">
         <div>
-          <h1>Clients</h1>
-          <p className="muted">Everyone in the pipeline, most recent activity first.</p>
+          <h1>PAWA</h1>
+          <p className="muted">Pinpoint Automated Website Agency · every client in the pipeline, most recent activity first</p>
         </div>
         <a href="#add" className="btn primary">Add clients</a>
       </div>
@@ -87,7 +88,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
                 const sold = c.orders.filter(paid);
                 const fav = c.concepts.find((x) => x.id === c.favoriteConceptId);
                 return (
-                  <tr key={c.id} className={needsOwner(c.stage) ? "you" : ""}>
+                  <RowLink key={c.id} href={`/admin/clients/${c.id}`} className={`row-link ${needsOwner(c.stage) ? "you" : ""}`}>
                     <td><Link href={`/admin/clients/${c.id}`} className="biz">{c.businessName}</Link>
                       <div className="muted sm">{[c.contactName, c.industry, c.city].filter(Boolean).join(" · ") || c.email || ""}</div></td>
                     <td><StagePill stage={c.stage} />{fav && <div className="muted sm">★ {fav.name}</div>}</td>
@@ -95,7 +96,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
                     <td className="sm">{c.portal.length ? (views ? <>{views} view{views === 1 ? "" : "s"}{last && <div className="muted">last {ago(last)}</div>}</> : <span className="muted">not opened</span>) : <span className="muted">none yet</span>}</td>
                     <td className="sm">{sold.length ? money(sold.reduce((n, o) => n + o.oneTimeCents, 0)) : <span className="muted">none yet</span>}</td>
                     <td className="muted sm">{ago(c.updatedAt)}</td>
-                  </tr>
+                  </RowLink>
                 );
               })}
               {shown.length === 0 && <tr><td colSpan={6} className="muted">No clients match.</td></tr>}

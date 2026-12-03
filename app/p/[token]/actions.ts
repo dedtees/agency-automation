@@ -13,11 +13,23 @@ export async function saveFeedbackAction(token: string, input: { conceptId: stri
 }
 
 export async function favoriteAction(token: string, conceptId: string) {
-  await chooseFavorite(db, token, conceptId);
+  try {
+    await chooseFavorite(db, token, conceptId);
+  } catch (e) {
+    console.error("favorite failed", e);
+    redirect(`/p/${token}?problem=favorite`);
+  }
   revalidatePath(`/p/${token}`);
 }
 
 export async function checkoutAction(token: string, offer: OfferKind, form: FormData) {
-  const session = await startCheckout(db, token, offer, form.getAll("addon").map(String));
-  redirect(session.url);
+  let url: string;
+  try {
+    url = (await startCheckout(db, token, offer, form.getAll("addon").map(String))).url;
+  } catch (e) {
+    // Show the client a calm note instead of an error page; the details go to the logs.
+    console.error("checkout failed", e);
+    redirect(`/p/${token}?problem=checkout#buy`);
+  }
+  redirect(url);
 }

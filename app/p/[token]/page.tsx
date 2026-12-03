@@ -16,6 +16,7 @@ import { ADDON_DETAILS, ADDON_NAMES, FEATURES, OFFER_NAMES, addonPrice, addonsFo
 import { SectionFeedback } from "./SectionFeedback";
 import { PreviewGuard } from "./PreviewGuard";
 import { ScaledFrame } from "./ScaledFrame";
+import { ScrollCue } from "./ScrollCue";
 import { GUARD_SCRIPT } from "@/services/protect";
 
 export const dynamic = "force-dynamic";
@@ -24,9 +25,9 @@ const day = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "nu
 const WORDS = ["Two", "Three", "Four", "Five"];
 const FONTS = "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400&family=Inter:wght@400;500;600&display=swap";
 
-export default async function Portal({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ paid?: string; preview?: string }> }) {
+export default async function Portal({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ paid?: string; preview?: string; problem?: string }> }) {
   const { token } = await params;
-  const { paid, preview } = await searchParams;
+  const { paid, preview, problem } = await searchParams;
   const cfg = getConfig();
   let client;
   try { client = await loadPortal(db, token, { preview: preview === "1" }); }
@@ -53,6 +54,7 @@ export default async function Portal({ params, searchParams }: { params: Promise
     <main className="pt">
       <link rel="stylesheet" href={FONTS} />
       <PreviewGuard script={GUARD_SCRIPT} />
+      <ScrollCue />
 
       <header className="bar"><div className="wrap">
         <div className="brand"><Logo name={cfg.agencyName} src={cfg.agencyLogo} /><span>for {client.businessName}</span></div>
@@ -63,6 +65,7 @@ export default async function Portal({ params, searchParams }: { params: Promise
         {!paidOrder && <span className="open">Private preview · open until {day(client.access.expiresAt)}</span>}
       </div></header>
 
+      {problem && <div className="banner problem" role="alert">{problem === "checkout" ? "Sorry, we couldn't open checkout just now. Nothing was charged. Please try again in a minute, or reply to our email and we'll sort it out." : "Sorry, that didn't save. Please try again in a minute."}</div>}
       {preview === "1" && <div className="banner owner">Owner preview. This is what the client sees; ticks you leave here are saved as theirs.</div>}
 
       {paidOrder ? <Done order={paidOrder} concept={fav?.name ?? "your new website"} first={first} /> : (
