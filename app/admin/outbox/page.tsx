@@ -14,17 +14,19 @@ export default async function Outbox() {
   ]);
   return (
     <>
+      <div className="page-head"><div>
       <h1>Outbox</h1>
       <p className="muted">Nothing is emailed to a client until you approve it here. Edit the text before approving if you like. Follow-ups are drafted automatically when someone hasn&apos;t opened their link after {getConfig().followUpDays[0]} and {getConfig().followUpDays[1]} days, and stop as soon as they do.</p>
+      </div></div>
       {!getConfig().agencyPostalAddress && pending.some((m) => COMMERCIAL_KINDS.includes(m.kind as MessageKind)) && (
         <div className="card" style={{ borderColor: "var(--warn)" }}>
           <strong>Add your mailing address before sending.</strong> US law (CAN-SPAM) requires a postal address in every marketing email. In Vercel, set <code>AGENCY_POSTAL_ADDRESS</code> (a street address, PO box or registered mailbox), then redeploy. Until then these emails can&apos;t be approved.
         </div>
       )}
-      {pending.length === 0 && <p>No emails waiting.</p>}
+      {pending.length === 0 && <div className="card empty"><strong>All caught up.</strong> <span className="muted">No emails waiting for you.</span></div>}
       {pending.map((m) => (
-        <form key={m.id} action={approveMessageAction.bind(null, m.id)} className="card" style={{ display: "grid", gap: 6 }}>
-          <div><strong>{label(m.kind, m.step)}</strong> to <Link href={`/admin/clients/${m.clientId}`}>{m.client.businessName}</Link> &lt;{m.toEmail}&gt;</div>
+        <form key={m.id} action={approveMessageAction.bind(null, m.id)} className="card mail">
+          <div className="mail-head"><span><span className="pill owner">{label(m.kind, m.step)}</span> to <Link href={`/admin/clients/${m.clientId}`}><strong>{m.client.businessName}</strong></Link> <span className="muted">&lt;{m.toEmail}&gt;</span></span><span className="muted sm">drafted {m.createdAt.toISOString().slice(0, 10)}</span></div>
           <input name="subject" defaultValue={m.subject} />
           <textarea name="body" rows={12} defaultValue={m.body} />
           {COMMERCIAL_KINDS.includes(m.kind as MessageKind) && (
@@ -36,10 +38,10 @@ export default async function Outbox() {
           </div>
         </form>
       ))}
-      <h3>Recent</h3>
-      <table><tbody>{recent.map((m) => (
+      <h2 className="section-title">Recently sent</h2>
+      <div className="table-card"><table><tbody>{recent.map((m) => (
         <tr key={m.id}><td>{m.client.businessName}</td><td>{m.subject}</td><td><span className="pill">{m.status}</span>{m.error ? <span className="muted" style={{ fontSize: 12 }}> {m.error}</span> : null}</td><td className="muted">{m.sentAt?.toISOString().slice(0, 16) ?? ""}</td></tr>
-      ))}</tbody></table>
+      ))}</tbody></table></div>
     </>
   );
 }
