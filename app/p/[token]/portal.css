@@ -160,3 +160,14 @@
   .pt .bar .open { display: none; }
 }
 .pt .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+/* Scroll cue: a bouncing arrow on the right edge until they start scrolling. */
+.pt .scroll-cue { position: fixed; right: 28px; bottom: 32px; z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 12px 12px; border: 0; border-radius: 999px; background: var(--gold); color: #fff; box-shadow: 0 12px 30px rgba(26,23,74,.35); cursor: pointer; opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .35s, transform .35s; }
+.pt .scroll-cue.on { opacity: 1; transform: none; pointer-events: auto; }
+.pt .scroll-cue span { font: 600 10px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; writing-mode: vertical-rl; transform: rotate(180deg); }
+.pt .scroll-cue svg { animation: pt-bounce 1.6s ease-in-out infinite; }
+@keyframes pt-bounce { 0%, 100% { transform: translateY(-3px); } 50% { transform: translateY(5px); } }
+@media (prefers-reduced-motion: reduce) { .pt .scroll-cue svg { animation: none; } .pt .scroll-cue { transition: opacity .2s; } }
+@media (max-width: 900px) { .pt .scroll-cue { right: 16px; bottom: 20px; padding: 12px 10px 10px; } }
+
+.pt .banner.problem { background: #fdf1e3; color: #7a4a00; border: 1px solid #f0d2a8; }

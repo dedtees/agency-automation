@@ -135,3 +135,7 @@
   .ad .clients th:nth-child(4), .ad .clients td:nth-child(4) { display: none; }
   .ad h1 { font-size: 28px; }
 }
+
+/* The whole client row opens the client: the name's link stretches over the row. */
+.ad .clients tr.row-link { cursor: pointer; }
+.ad .clients tr.row-link:hover .biz { text-decoration: underline; }
