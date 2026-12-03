@@ -1,9 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { db } from "@/core/db";
+import { getConfig } from "@/core/config";
+import { runJobsAction } from "./actions";
+import "./admin.css";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminLayout({ children }: { children: ReactNode }) {
+const FONTS = "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@400;500;600&display=swap";
+
+export default async function AdminLayout({ children }: { children: ReactNode }) {
   if (!process.env.DATABASE_URL) {
     return (
       <main>
@@ -12,15 +18,31 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       </main>
     );
   }
+  const cfg = getConfig();
+  const [outbox, leads, jobs] = await Promise.all([
+    db.outboundMessage.count({ where: { status: "PENDING_APPROVAL" } }),
+    db.lead.count({ where: { status: "NEW" } }),
+    db.job.count({ where: { status: "QUEUED" } }),
+  ]);
+  const badge = (n: number) => (n ? <span className="badge">{n}</span> : null);
   return (
-    <>
-      <nav className="top">
-        <strong>Agency</strong>
-        <Link href="/admin">Clients</Link>
-        <Link href="/admin/leads">Leads</Link>
-        <Link href="/admin/outbox">Outbox</Link>
-      </nav>
-      <main>{children}</main>
-    </>
+    <div className="ad">
+      <link rel="stylesheet" href={FONTS} />
+      <header className="ad-bar"><div className="ad-wrap">
+        <Link href="/admin" className="ad-brand">
+          {cfg.agencyLogo ? <img src={cfg.agencyLogo} alt={cfg.agencyName} /> : <strong>{cfg.agencyName}</strong>}
+          <span>Studio</span>
+        </Link>
+        <nav>
+          <Link href="/admin">Clients</Link>
+          <Link href="/admin/leads">Leads {badge(leads)}</Link>
+          <Link href="/admin/outbox">Outbox {badge(outbox)}</Link>
+        </nav>
+        <form action={runJobsAction} className="ad-jobs">
+          <button title="Background work: building designs, follow-ups, deliveries">{jobs ? `Run ${jobs} queued job${jobs === 1 ? "" : "s"}` : "Run jobs"}</button>
+        </form>
+      </div></header>
+      <main className="ad-wrap ad-main">{children}</main>
+    </div>
   );
 }
