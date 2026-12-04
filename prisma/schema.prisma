@@ -224,6 +224,9 @@ model TemplateDelivery {
   order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
   downloadUrl String
   expiresAt   DateTime?
+  /// A hand-tweaked theme uploaded by Eric (THEME_TWEAKS orders); otherwise the theme is built from the concept.
+  packageName String?
+  packageData Bytes?
   createdAt   DateTime  @default(now())
 }
 

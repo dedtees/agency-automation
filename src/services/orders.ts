@@ -1,8 +1,11 @@
-// Checkout and fulfillment for the three offers, plus add-ons:
+// Checkout and fulfillment for the offers, plus add-ons. What clients see is three tiers:
 //  TEMPLATE_DOWNLOAD: one-time payment -> download link email (+ INSTALL: we install it for them)
+//  THEME_TWEAKS:      one-time payment (theme + tweaks) -> kickoff email listing their changes;
+//                     Eric makes them, then "Tweaks done" sends the theme (finishTweaks)
+//  CUSTOM_BUILD:      major changes, priced by quote: the portal asks for a quote (requestQuote), no checkout
+// Still supported for existing orders, not offered at launch:
 //  HOSTED_SITE:       setup fee + monthly -> provision WordPress site -> launch email (+ CARE_PLAN monthly)
-//  CUSTOM_BUILD:      bigger setup fee + monthly -> kickoff email listing their change requests;
-//                     Eric finishes the build, then "Launch site" provisions it (+ CARE_PLAN monthly)
+//  CUSTOM_BUILD paid: setup fee + monthly -> kickoff email; "Launch site" provisions it (+ CARE_PLAN monthly)
 import { getConfig } from "../core/config";
 import type { Db } from "../core/db";
 import { ADDON_KINDS, type AddonKind, type OfferKind } from "../core/types";
@@ -11,11 +14,13 @@ import type { PaymentEvent } from "../integrations/payments/types";
 import { logEvent, transition } from "../pipeline/engine";
 import { queueMessage } from "./outreach";
 import { changeRequests, resolvePortal } from "./portal";
+import { signedDownloadUrl } from "./downloads";
 
 export const OFFER_NAMES: Record<OfferKind, string> = {
   TEMPLATE_DOWNLOAD: "WordPress theme",
+  THEME_TWEAKS: "Theme with minor tweaks",
   HOSTED_SITE: "Done-for-you launch",
-  CUSTOM_BUILD: "Custom build",
+  CUSTOM_BUILD: "Major changes",
 };
 export const ADDON_NAMES: Record<AddonKind, string> = {
   CARE_PLAN: "Care plan",
@@ -38,17 +43,23 @@ const add = (addon: AddonKind): Cell => ({ kind: "addon", addon });
 
 /** The features list: what each offer includes, and which features are add-ons. One row per feature, one cell per offer. */
 export const FEATURES: { name: string; offers: Record<OfferKind, Cell> }[] = [
-  { name: "Your chosen design, with your details filled in", offers: { TEMPLATE_DOWNLOAD: inc, HOSTED_SITE: inc, CUSTOM_BUILD: inc } },
-  { name: "Works on phones, tablets and computers", offers: { TEMPLATE_DOWNLOAD: inc, HOSTED_SITE: inc, CUSTOM_BUILD: inc } },
-  { name: "Domain registered or connected", offers: { TEMPLATE_DOWNLOAD: no, HOSTED_SITE: inc, CUSTOM_BUILD: inc } },
-  { name: "Fast hosting with SSL", offers: { TEMPLATE_DOWNLOAD: no, HOSTED_SITE: inc, CUSTOM_BUILD: inc } },
-  { name: "Set up and launched for you", offers: { TEMPLATE_DOWNLOAD: add("INSTALL"), HOSTED_SITE: inc, CUSTOM_BUILD: inc } },
-  { name: "Every change you asked for", offers: { TEMPLATE_DOWNLOAD: no, HOSTED_SITE: no, CUSTOM_BUILD: inc } },
-  { name: "Extra pages, copy written and photos sourced with you", offers: { TEMPLATE_DOWNLOAD: no, HOSTED_SITE: no, CUSTOM_BUILD: inc } },
-  { name: ADDON_NAMES.GOOGLE_PROFILE, offers: { TEMPLATE_DOWNLOAD: add("GOOGLE_PROFILE"), HOSTED_SITE: add("GOOGLE_PROFILE"), CUSTOM_BUILD: add("GOOGLE_PROFILE") } },
-  { name: ADDON_NAMES.SEO, offers: { TEMPLATE_DOWNLOAD: add("SEO"), HOSTED_SITE: add("SEO"), CUSTOM_BUILD: add("SEO") } },
-  { name: "Care plan: updates, backups, security, small edits", offers: { TEMPLATE_DOWNLOAD: no, HOSTED_SITE: add("CARE_PLAN"), CUSTOM_BUILD: add("CARE_PLAN") } },
+  { name: "The design as a WordPress theme, with your details filled in", offers: { TEMPLATE_DOWNLOAD: inc, THEME_TWEAKS: inc, HOSTED_SITE: inc, CUSTOM_BUILD: inc } },
+  { name: "Works on phones, tablets and computers", offers: { TEMPLATE_DOWNLOAD: inc, THEME_TWEAKS: inc, HOSTED_SITE: inc, CUSTOM_BUILD: inc } },
+  { name: "A few small changes: colors, wording, photos, section order", offers: { TEMPLATE_DOWNLOAD: no, THEME_TWEAKS: inc, HOSTED_SITE: no, CUSTOM_BUILD: inc } },
+  { name: "New features and pages: booking, galleries, forms and more", offers: { TEMPLATE_DOWNLOAD: no, THEME_TWEAKS: no, HOSTED_SITE: no, CUSTOM_BUILD: inc } },
+  { name: "Domain registered or connected", offers: { TEMPLATE_DOWNLOAD: no, THEME_TWEAKS: no, HOSTED_SITE: inc, CUSTOM_BUILD: no } },
+  { name: "Fast hosting with SSL", offers: { TEMPLATE_DOWNLOAD: no, THEME_TWEAKS: no, HOSTED_SITE: inc, CUSTOM_BUILD: no } },
+  { name: "Installed on your hosting for you", offers: { TEMPLATE_DOWNLOAD: add("INSTALL"), THEME_TWEAKS: add("INSTALL"), HOSTED_SITE: inc, CUSTOM_BUILD: no } },
+  { name: ADDON_NAMES.GOOGLE_PROFILE, offers: { TEMPLATE_DOWNLOAD: add("GOOGLE_PROFILE"), THEME_TWEAKS: add("GOOGLE_PROFILE"), HOSTED_SITE: add("GOOGLE_PROFILE"), CUSTOM_BUILD: add("GOOGLE_PROFILE") } },
+  { name: ADDON_NAMES.SEO, offers: { TEMPLATE_DOWNLOAD: add("SEO"), THEME_TWEAKS: add("SEO"), HOSTED_SITE: add("SEO"), CUSTOM_BUILD: add("SEO") } },
+  { name: "Care plan: updates, backups, security, small edits", offers: { TEMPLATE_DOWNLOAD: no, THEME_TWEAKS: no, HOSTED_SITE: add("CARE_PLAN"), CUSTOM_BUILD: no } },
 ];
+
+/** The offers clients can choose in the portal, in order. Major changes are by quote, not checkout. */
+export function portalOffers(): OfferKind[] {
+  return getConfig().hostedSiteOffer ? ["TEMPLATE_DOWNLOAD", "THEME_TWEAKS", "HOSTED_SITE", "CUSTOM_BUILD"] : ["TEMPLATE_DOWNLOAD", "THEME_TWEAKS", "CUSTOM_BUILD"];
+}
+export const QUOTE_ONLY: OfferKind[] = ["CUSTOM_BUILD"];
 
 /** The add-ons offered with an offer, in the order they're listed. */
 export function addonsFor(offer: OfferKind): AddonKind[] {
@@ -67,7 +78,7 @@ export function addonPrice(a: AddonKind): string {
 function addonNotes(addons: string[], offer: string): string {
   const notes: string[] = [];
   if (addons.includes("GOOGLE_PROFILE")) notes.push("Google Business Profile: we'll set up and fill out your listing. Google verifies the owner itself (usually a short video or a code), so we'll walk you through that one step when it comes up.");
-  if (addons.includes("SEO")) notes.push(offer === "TEMPLATE_DOWNLOAD"
+  if (addons.includes("SEO")) notes.push(offer === "TEMPLATE_DOWNLOAD" || offer === "THEME_TWEAKS"
     ? "SEO optimization: once the theme is on your site, reply with a WordPress admin login and we'll write your page titles and descriptions, add local business markup, and set up your sitemap and Google Search Console."
     : "SEO optimization: we'll write your page titles and descriptions for what people in your area search, add local business markup, and set up your sitemap and Google Search Console before launch.");
   return notes.length ? "\n\n" + notes.join("\n\n") : "";
@@ -78,9 +89,9 @@ export function quote(offer: OfferKind, addons: string[] = []) {
   const cfg = getConfig();
   const base = cfg.pricing[offer];
   const chosen = [...new Set(addons)].filter((a): a is AddonKind => (ADDON_KINDS as readonly string[]).includes(a) && cfg.addons[a as AddonKind].with.includes(offer));
-  const lines: { name: string; amountCents: number; recurring?: "month" }[] = [
-    { name: base.monthlyCents ? `${OFFER_NAMES[offer]} (setup)` : OFFER_NAMES[offer], amountCents: base.oneTimeCents },
-  ];
+  const lines: { name: string; amountCents: number; recurring?: "month" }[] = offer === "THEME_TWEAKS"
+    ? [{ name: OFFER_NAMES.TEMPLATE_DOWNLOAD, amountCents: base.oneTimeCents - cfg.tweaksCents }, { name: "Minor tweaks", amountCents: cfg.tweaksCents }]
+    : [{ name: base.monthlyCents ? `${OFFER_NAMES[offer]} (setup)` : OFFER_NAMES[offer], amountCents: base.oneTimeCents }];
   if (base.monthlyCents) lines.push({ name: "Hosting, domain and SSL", amountCents: base.monthlyCents, recurring: "month" });
   for (const a of chosen) {
     const p = cfg.addons[a];
@@ -93,7 +104,8 @@ export function quote(offer: OfferKind, addons: string[] = []) {
 }
 
 export async function startCheckout(db: Db, token: string, offer: OfferKind, addons: string[] = []) {
-  if (offer === "HOSTED_SITE" && !getConfig().hostedSiteOffer) throw new Error("The done-for-you launch isn't offered right now");
+  if (!portalOffers().includes(offer)) throw new Error(`${OFFER_NAMES[offer]} isn't offered right now`);
+  if (QUOTE_ONLY.includes(offer)) throw new Error(`${OFFER_NAMES[offer]} are priced by quote: ask for one instead`);
   const { clientId } = await resolvePortal(db, token);
   let client = await db.client.findUniqueOrThrow({ where: { id: clientId } });
   if (!client.favoriteConceptId) {
@@ -114,9 +126,9 @@ export async function startCheckout(db: Db, token: string, offer: OfferKind, add
   });
   const session = await pay.createCheckout({
     orderId: order.id, offer, customerEmail: client.email, currency: order.currency,
-    description: `${concept.name} website: ${OFFER_NAMES[offer]}`,
+    description: `${client.businessName} website: ${OFFER_NAMES[offer]}`,
     oneTimeCents: q.oneTimeCents, monthlyCents: q.monthlyCents,
-    lineItems: q.lines.map((l) => ({ ...l, name: `${l.name} (${concept.name})` })),
+    lineItems: q.lines.map((l) => ({ ...l, name: `${l.name} (${client.businessName})` })),
     successUrl: `${cfg.appUrl}/p/${token}?paid=${order.id}`, cancelUrl: `${cfg.appUrl}/p/${token}`,
   });
   await db.order.update({ where: { id: order.id }, data: { checkoutId: session.checkoutId, checkoutUrl: session.url } });
@@ -172,19 +184,31 @@ export async function fulfillOrder(db: Db, orderId: string) {
   let subject: string, body: string;
   const care = (order.addons.includes("CARE_PLAN") ? "\n\nYour care plan is active: we keep WordPress, the theme and plugins updated, back up the site, watch its security, and make small edits whenever you ask." : "") + addonNotes(order.addons, order.offer);
   if (order.offer === "TEMPLATE_DOWNLOAD") {
-    const url = await providers.templates().downloadUrl(order.concept.packagePath, 7 * 86_400);
-    await db.templateDelivery.create({ data: { orderId, downloadUrl: url, expiresAt: new Date(Date.now() + 7 * 86_400_000) } });
-    subject = `Your ${order.concept.name} WordPress template`;
-    body = `Thanks for your purchase! Download your theme here (link valid 7 days):\n${url}\n\nInstall: WordPress admin > Appearance > Themes > Add New > Upload Theme.`;
-    if (order.addons.includes("INSTALL")) body += `\n\nYou asked us to install it for you: reply with a WordPress admin login for your site (or your hosting login) and we'll take care of it within two business days.`;
+    ({ subject, body } = await deliverTheme(db, order));
+  } else if (order.offer === "THEME_TWEAKS") {
+    // Eric makes the small changes by hand; "Tweaks done" on the client page sends the theme (finishTweaks).
+    const mine = (await changeRequests(db, order.clientId)).filter((c) => c.conceptId === order.conceptId);
+    await logEvent(db, order.clientId, "TWEAKS_STARTED", { orderId, changes: mine.length });
+    subject = `We're making your changes`;
+    body = [
+      `Thanks! We're making the changes to your new website now.`,
+      ``,
+      ...(mine.length
+        ? [`Here's what you asked for:`, ...mine.map((c) => `  • ${c.section}: ${c.comment || "(needs changes)"}`), ``, `If there's anything else small you'd like changed, just reply to this email.`]
+        : [`Reply to this email with the small changes you'd like: colors, wording, photos or the order of sections.`]),
+      ``,
+      `When they're done, we'll email you the finished WordPress theme to download.${addonNotes(order.addons, order.offer)}`,
+    ].join("\n");
+    await queueMessage(db, { clientId: order.clientId, kind: "DELIVERY", subject, body, requireApproval: false });
+    return; // stays FULFILLING until Eric sends the tweaked theme
   } else if (order.offer === "CUSTOM_BUILD") {
     // Eric finishes the build by hand; "Launch site" on the client page provisions it (launchOrder).
     const changes = await changeRequests(db, order.clientId);
     const mine = changes.filter((c) => c.conceptId === order.conceptId);
     await logEvent(db, order.clientId, "CUSTOM_BUILD_STARTED", { orderId, changes: mine.length });
-    subject = `We're starting your ${order.concept.name} website`;
+    subject = `We're starting your new website`;
     const steps = [
-      `Finish every page in the ${order.concept.name} style with your real content and photos.`,
+      `Finish every page in this style with your real content and photos.`,
       ...(mine.length ? [[`Make the changes you asked for:`, ...mine.map((c) => `   • ${c.section}: ${c.comment || "(needs changes)"}`)].join("\n")] : []),
       `Set up your domain, hosting and SSL, and move anything worth keeping from your old site.`,
       `Send you a private link to review it before it goes live.`,
@@ -208,6 +232,53 @@ export async function fulfillOrder(db: Db, orderId: string) {
   await db.order.update({ where: { id: orderId }, data: { status: "FULFILLED" } });
   await transition(db, order.clientId, "FULFILLMENT_COMPLETE", { data: { orderId } });
   await logEvent(db, order.clientId, "ORDER_FULFILLED", { orderId, offer: order.offer, addons: order.addons });
+}
+
+type OrderForTheme = { id: string; addons: string[]; client: { businessName: string }; concept: { packagePath: string | null } };
+
+/** Emails the download link for the theme, built from the design or, after tweaks, the version Eric uploaded. */
+async function deliverTheme(db: Db, order: OrderForTheme, upload?: { name: string; data: Uint8Array }) {
+  const url = upload
+    ? signedDownloadUrl(upload.name, 7 * 86_400)
+    : await providers.templates().downloadUrl(order.concept.packagePath!, 7 * 86_400);
+  await db.templateDelivery.upsert({
+    where: { orderId: order.id },
+    create: { orderId: order.id, downloadUrl: url, expiresAt: new Date(Date.now() + 7 * 86_400_000), packageName: upload?.name, packageData: upload ? Buffer.from(upload.data) : undefined },
+    update: { downloadUrl: url, expiresAt: new Date(Date.now() + 7 * 86_400_000), packageName: upload?.name ?? null, packageData: upload ? Buffer.from(upload.data) : null },
+  });
+  const subject = `Your new WordPress theme for ${order.client.businessName}`;
+  let body = `Thanks for your purchase! Download your theme here (link valid 7 days):\n${url}\n\nInstall: WordPress admin > Appearance > Themes > Add New > Upload Theme.`;
+  if (order.addons.includes("INSTALL")) body += `\n\nYou asked us to install it for you: reply with a WordPress admin login for your site (or your hosting login) and we'll take care of it within two business days.`;
+  return { subject, body };
+}
+
+/** Eric finished the small changes for a THEME_TWEAKS order: send the theme. `upload` is his edited theme .zip, if he changed it by hand. */
+export async function finishTweaks(db: Db, orderId: string, upload?: { name: string; data: Uint8Array }) {
+  const order = await db.order.findUniqueOrThrow({ where: { id: orderId }, include: { client: true, concept: true } });
+  if (order.offer !== "THEME_TWEAKS" || order.status !== "FULFILLING") throw new Error("Only a theme with tweaks in progress can be sent");
+  if (upload) {
+    if (Buffer.from(upload.data.subarray(0, 2)).toString() !== "PK") throw new Error("That file isn't a .zip theme");
+    upload = { name: `${themeFileStem(order.client.businessName)}-${order.id.slice(-6)}.zip`, data: upload.data };
+  } else if (!order.concept.packagePath) throw new Error("Upload the changed theme (.zip)");
+  const { subject, body } = await deliverTheme(db, order, upload);
+  await queueMessage(db, { clientId: order.clientId, kind: "DELIVERY", subject, body: body.replace("Thanks for your purchase!", "Your changes are done."), requireApproval: false });
+  await db.order.update({ where: { id: orderId }, data: { status: "FULFILLED" } });
+  await transition(db, order.clientId, "FULFILLMENT_COMPLETE", { actor: "owner", data: { orderId } });
+  await logEvent(db, order.clientId, "ORDER_FULFILLED", { orderId, offer: order.offer, addons: order.addons }, "owner");
+}
+
+const themeFileStem = (name: string) => name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "theme";
+
+/**
+ * The client asked for a price on major changes. Recorded for Eric on the dashboard,
+ * with what they wrote; asking twice within a minute counts once.
+ */
+export async function requestQuote(db: Db, token: string, note: string) {
+  const { clientId } = await resolvePortal(db, token);
+  const text = note.trim().slice(0, 2_000);
+  const recent = await db.pipelineEvent.findFirst({ where: { clientId, type: "QUOTE_REQUESTED", createdAt: { gt: new Date(Date.now() - 60_000) } } });
+  if (recent) return;
+  await logEvent(db, clientId, "QUOTE_REQUESTED", { note: text }, "client");
 }
 
 type OrderWith = { id: string; client: { businessName: string; website: string | null; email: string | null }; concept: { packagePath: string | null } };

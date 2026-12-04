@@ -48,7 +48,9 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
     },
 
     pricing: {
-      TEMPLATE_DOWNLOAD: { oneTimeCents: int(env.PRICE_TEMPLATE_CENTS, 49_900), monthlyCents: null },
+      TEMPLATE_DOWNLOAD: { oneTimeCents: int(env.PRICE_TEMPLATE_CENTS, 149_900), monthlyCents: null },
+      // The theme plus a few small changes: the theme price + PRICE_TWEAKS_CENTS.
+      THEME_TWEAKS: { oneTimeCents: int(env.PRICE_TEMPLATE_CENTS, 149_900) + int(env.PRICE_TWEAKS_CENTS, 50_000), monthlyCents: null },
       HOSTED_SITE: {
         oneTimeCents: int(env.PRICE_SETUP_CENTS, 99_900),
         monthlyCents: int(env.PRICE_MONTHLY_CENTS, 4_900),
@@ -58,11 +60,13 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
         monthlyCents: int(env.PRICE_MONTHLY_CENTS, 4_900),
       },
     } satisfies Record<OfferKind, { oneTimeCents: number; monthlyCents: number | null }>,
+    /** The "minor tweaks" part of THEME_TWEAKS, shown as its own line at checkout. */
+    tweaksCents: int(env.PRICE_TWEAKS_CENTS, 50_000),
     addons: {
       CARE_PLAN: { oneTimeCents: 0, monthlyCents: int(env.PRICE_CARE_PLAN_CENTS, 7_900), with: ["HOSTED_SITE", "CUSTOM_BUILD"] as OfferKind[] },
-      INSTALL: { oneTimeCents: int(env.PRICE_INSTALL_CENTS, 14_900), monthlyCents: 0, with: ["TEMPLATE_DOWNLOAD"] as OfferKind[] },
-      GOOGLE_PROFILE: { oneTimeCents: int(env.PRICE_GOOGLE_PROFILE_CENTS, 19_900), monthlyCents: 0, with: ["TEMPLATE_DOWNLOAD", "HOSTED_SITE", "CUSTOM_BUILD"] as OfferKind[] },
-      SEO: { oneTimeCents: int(env.PRICE_SEO_CENTS, 39_900), monthlyCents: 0, with: ["TEMPLATE_DOWNLOAD", "HOSTED_SITE", "CUSTOM_BUILD"] as OfferKind[] },
+      INSTALL: { oneTimeCents: int(env.PRICE_INSTALL_CENTS, 14_900), monthlyCents: 0, with: ["TEMPLATE_DOWNLOAD", "THEME_TWEAKS"] as OfferKind[] },
+      GOOGLE_PROFILE: { oneTimeCents: int(env.PRICE_GOOGLE_PROFILE_CENTS, 19_900), monthlyCents: 0, with: ["TEMPLATE_DOWNLOAD", "THEME_TWEAKS", "HOSTED_SITE", "CUSTOM_BUILD"] as OfferKind[] },
+      SEO: { oneTimeCents: int(env.PRICE_SEO_CENTS, 39_900), monthlyCents: 0, with: ["TEMPLATE_DOWNLOAD", "THEME_TWEAKS", "HOSTED_SITE", "CUSTOM_BUILD"] as OfferKind[] },
     } satisfies Record<AddonKind, { oneTimeCents: number; monthlyCents: number; with: OfferKind[] }>,
 
     stripe: {

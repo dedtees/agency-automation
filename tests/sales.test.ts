@@ -3,7 +3,9 @@ import { sentLog } from "../src/integrations/email/console";
 import { stripePayments } from "../src/integrations/payments/stripe";
 import { runDueJobs } from "../src/jobs/queue";
 import { approveConcepts, requestConcepts } from "../src/services/concepts";
-import { FEATURES, addonsFor, handlePaymentEvent, launchOrder, quote, startCheckout } from "../src/services/orders";
+import { FEATURES, addonsFor, finishTweaks, handlePaymentEvent, quote, requestQuote, startCheckout } from "../src/services/orders";
+import { GET as download } from "../app/downloads/route";
+import { getConfig } from "../src/core/config";
 import { approveMessage } from "../src/services/outreach";
 import { chooseFavorite, loadPortal, submitFeedback } from "../src/services/portal";
 import { db, resetDb } from "./helpers";
@@ -41,15 +43,17 @@ async function buy(token: string, offer: Parameters<typeof startCheckout>[2], ad
 
 describe("offers and add-ons", () => {
   it("prices each offer line by line, dropping add-ons that don't go with it", () => {
-    expect(quote("TEMPLATE_DOWNLOAD", ["INSTALL", "CARE_PLAN"])).toMatchObject({ addons: ["INSTALL"], oneTimeCents: 49_900 + 14_900, monthlyCents: null });
+    expect(quote("TEMPLATE_DOWNLOAD", ["INSTALL", "CARE_PLAN"])).toMatchObject({ addons: ["INSTALL"], oneTimeCents: 149_900 + 14_900, monthlyCents: null });
     expect(quote("HOSTED_SITE", ["CARE_PLAN", "CARE_PLAN", "bogus"])).toMatchObject({ addons: ["CARE_PLAN"], oneTimeCents: 99_900, monthlyCents: 4_900 + 7_900 });
-    const custom = quote("CUSTOM_BUILD");
-    expect(custom).toMatchObject({ addons: [], oneTimeCents: 249_900, monthlyCents: 4_900 });
-    expect(custom.lines.map((l) => l.name)).toEqual(["Custom build (setup)", "Hosting, domain and SSL"]);
+    // Minor tweaks: $1,499 for the theme + $500 for the changes, shown as two lines.
+    const tweaks = quote("THEME_TWEAKS");
+    expect(tweaks).toMatchObject({ addons: [], oneTimeCents: 199_900, monthlyCents: null });
+    expect(tweaks.lines).toEqual([{ name: "WordPress theme", amountCents: 149_900 }, { name: "Minor tweaks", amountCents: 50_000 }]);
   });
 
   it("Google Business Profile and SEO go with every offer; the features list covers every offer", () => {
-    expect(quote("TEMPLATE_DOWNLOAD", ["GOOGLE_PROFILE", "SEO"])).toMatchObject({ addons: ["GOOGLE_PROFILE", "SEO"], oneTimeCents: 49_900 + 19_900 + 39_900, monthlyCents: null });
+    expect(quote("TEMPLATE_DOWNLOAD", ["GOOGLE_PROFILE", "SEO"])).toMatchObject({ addons: ["GOOGLE_PROFILE", "SEO"], oneTimeCents: 149_900 + 19_900 + 39_900, monthlyCents: null });
+    expect(addonsFor("THEME_TWEAKS")).toEqual(["INSTALL", "GOOGLE_PROFILE", "SEO"]);
     expect(quote("HOSTED_SITE", ["SEO", "CARE_PLAN"])).toMatchObject({ oneTimeCents: 99_900 + 39_900, monthlyCents: 4_900 + 7_900 });
     expect(addonsFor("CUSTOM_BUILD")).toEqual(["CARE_PLAN", "GOOGLE_PROFILE", "SEO"]);
     expect(addonsFor("TEMPLATE_DOWNLOAD")).toEqual(["INSTALL", "GOOGLE_PROFILE", "SEO"]);
@@ -77,7 +81,7 @@ describe("buying", () => {
   it("theme + installation: the download link email says we'll install it", async () => {
     const { token } = await readyToBuy();
     const o = await buy(token, "TEMPLATE_DOWNLOAD", ["INSTALL"]);
-    expect(o).toMatchObject({ status: "FULFILLED", addons: ["INSTALL"], oneTimeCents: 64_800, monthlyCents: null });
+    expect(o).toMatchObject({ status: "FULFILLED", addons: ["INSTALL"], oneTimeCents: 164_800, monthlyCents: null });
     expect(sentLog[0].text).toMatch(/Download your theme/);
     expect(sentLog[0].text).toMatch(/install it for you/);
   });
@@ -99,22 +103,60 @@ describe("buying", () => {
     expect((await db.client.findUniqueOrThrow({ where: { id: client.id } })).stage).toBe("DELIVERED");
   });
 
-  it("custom build: kickoff email lists the changes they asked for on that design, then Eric launches it", async () => {
+  it("theme with minor tweaks: kickoff email lists their changes on that design; Eric sends the theme when done", async () => {
     const { client, token } = await readyToBuy();
-    const o = await buy(token, "CUSTOM_BUILD");
-    expect(o.status).toBe("FULFILLING");
+    const o = await buy(token, "THEME_TWEAKS");
+    expect(o).toMatchObject({ status: "FULFILLING", oneTimeCents: 199_900 });
     expect((await db.client.findUniqueOrThrow({ where: { id: client.id } })).stage).toBe("FULFILLING");
-    expect(await db.deployment.count()).toBe(0);
-    expect(sentLog[0].subject).toMatch(/^We're starting your/);
+    expect(await db.templateDelivery.count()).toBe(0); // nothing sent until the changes are made
+    expect(sentLog[0].subject).toBe("We're making your changes");
     expect(sentLog[0].text).toContain("• Hero: Bigger phone number");
     expect(sentLog[0].text).not.toContain("Not on the favorite");
+    expect(await db.pipelineEvent.count({ where: { type: "TWEAKS_STARTED" } })).toBe(1);
 
-    await launchOrder(db, o.id);
+    await finishTweaks(db, o.id);
     await runDueJobs(db);
     expect((await db.order.findUniqueOrThrow({ where: { id: o.id } })).status).toBe("FULFILLED");
     expect((await db.client.findUniqueOrThrow({ where: { id: client.id } })).stage).toBe("DELIVERED");
-    expect(sentLog.at(-1)!.subject).toBe("Your new website is live");
-    await expect(launchOrder(db, o.id)).rejects.toThrow();
+    expect(sentLog.at(-1)!.subject).toBe("Your new WordPress theme for Bergen Plumbing Co");
+    expect(sentLog.at(-1)!.text).toMatch(/^Your changes are done\. Download your theme/m);
+    await expect(finishTweaks(db, o.id)).rejects.toThrow();
+  });
+
+  it("the tweaked theme Eric uploads is what the client downloads, and only a real .zip is accepted", async () => {
+    const { token } = await readyToBuy();
+    const o = await buy(token, "THEME_TWEAKS");
+    await expect(finishTweaks(db, o.id, { name: "x.zip", data: new TextEncoder().encode("not a zip") })).rejects.toThrow(/isn't a .zip/);
+    const zip = Buffer.concat([Buffer.from("PK\x03\x04"), Buffer.from("tweaked theme bytes")]);
+    await finishTweaks(db, o.id, { name: "my edit.zip", data: zip });
+    await runDueJobs(db);
+    const url = sentLog.at(-1)!.text.match(/https?:\/\/\S+\/downloads\?\S+/)![0];
+    const res = await download(new Request(url.replace(getConfig().appUrl, "http://localhost")));
+    expect(res.status).toBe(200);
+    expect(Buffer.from(await res.arrayBuffer()).equals(zip)).toBe(true);
+    expect(res.headers.get("content-disposition")).toMatch(/bergen-plumbing-co-\w{6}\.zip/);
+  });
+
+  it("major changes have no checkout: the client asks for a quote and it lands on Eric's dashboard with what they wrote", async () => {
+    const { client, token } = await readyToBuy();
+    await expect(startCheckout(db, token, "CUSTOM_BUILD")).rejects.toThrow(/priced by quote/);
+    expect(await db.order.count()).toBe(0);
+    await requestQuote(db, token, "  Online booking and a gallery page  ");
+    await requestQuote(db, token, "Online booking and a gallery page"); // a double click counts once
+    const asks = await db.pipelineEvent.findMany({ where: { clientId: client.id, type: "QUOTE_REQUESTED" } });
+    expect(asks).toHaveLength(1);
+    expect(asks[0].data).toEqual({ note: "Online booking and a gallery page" });
+    await expect(requestQuote(db, "bad-token", "x")).rejects.toThrow();
+  });
+});
+
+describe("the done-for-you launch is hidden for launch", () => {
+  it("can't be bought unless HOSTED_SITE_OFFER is on", async () => {
+    vi.stubEnv("HOSTED_SITE_OFFER", "");
+    const { token } = await readyToBuy();
+    await expect(startCheckout(db, token, "HOSTED_SITE")).rejects.toThrow(/isn't offered/);
+    expect(await db.order.count()).toBe(0);
+    await expect(startCheckout(db, token, "THEME_TWEAKS")).resolves.toMatchObject({ checkoutId: expect.any(String) });
   });
 });
 

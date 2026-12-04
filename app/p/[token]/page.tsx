@@ -9,10 +9,9 @@ import { findPreview } from "@/research/previews";
 import { conceptHasSite } from "@/services/siteExport";
 import { loadPortal, PortalAccessError } from "@/services/portal";
 import { SectionPreview } from "../../components/SectionPreview";
-import { checkoutAction, favoriteAction } from "./actions";
+import { checkoutAction, favoriteAction, quoteAction } from "./actions";
 import type { AddonKind, OfferKind } from "@/core/types";
-import { audienceOf } from "@/services/campaigns";
-import { ADDON_DETAILS, ADDON_NAMES, FEATURES, OFFER_NAMES, addonPrice, addonsFor } from "@/services/orders";
+import { ADDON_DETAILS, ADDON_NAMES, FEATURES, QUOTE_ONLY, addonPrice, addonsFor, portalOffers } from "@/services/orders";
 import { SectionFeedback } from "./SectionFeedback";
 import { PreviewGuard } from "./PreviewGuard";
 import { ScaledFrame } from "./ScaledFrame";
@@ -25,9 +24,9 @@ const day = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "nu
 const WORDS = ["Two", "Three", "Four", "Five"];
 const FONTS = "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400&family=Inter:wght@400;500;600&display=swap";
 
-export default async function Portal({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ paid?: string; preview?: string; problem?: string }> }) {
+export default async function Portal({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ paid?: string; preview?: string; problem?: string; quote?: string }> }) {
   const { token } = await params;
-  const { paid, preview, problem } = await searchParams;
+  const { paid, preview, problem, quote } = await searchParams;
   const cfg = getConfig();
   let client;
   try { client = await loadPortal(db, token, { preview: preview === "1" }); }
@@ -60,16 +59,16 @@ export default async function Portal({ params, searchParams }: { params: Promise
       <header className="bar"><div className="wrap">
         <div className="brand"><Logo name={cfg.agencyName} src={cfg.agencyLogo} /><span>for {client.businessName}</span></div>
         <nav aria-label="Concepts">
-          {client.concepts.map((c, i) => <a key={c.id} href={`#c-${c.id}`} className={c.id === client.favoriteConceptId ? "fav" : ""}>{c.id === client.favoriteConceptId && n > 1 ? "★ " : n > 1 ? `${i + 1}. ` : ""}{c.name}</a>)}
+          {client.concepts.map((c, i) => <a key={c.id} href={`#c-${c.id}`} className={c.id === client.favoriteConceptId ? "fav" : ""}>{n > 1 ? `${c.id === client.favoriteConceptId ? "★ " : ""}Design ${i + 1}` : "Your design"}</a>)}
           {!paidOrder && <a href="#buy">Your options</a>}
         </nav>
         {!paidOrder && <span className="open">Private preview · open until {day(client.access.expiresAt)}</span>}
       </div></header>
 
-      {problem && <div className="banner problem" role="alert">{problem === "checkout" ? "Sorry, we couldn't open checkout just now. Nothing was charged. Please try again in a minute, or reply to our email and we'll sort it out." : "Sorry, that didn't save. Please try again in a minute."}</div>}
+      {problem && <div className="banner problem" role="alert">{problem === "quote" ? "Sorry, we couldn't send that just now. Please try again, or reply to our email with what you'd like." : problem === "checkout" ? "Sorry, we couldn't open checkout just now. Nothing was charged. Please try again in a minute, or reply to our email and we'll sort it out." : "Sorry, that didn't save. Please try again in a minute."}</div>}
       {preview === "1" && <div className="banner owner">Owner preview. This is what the client sees; ticks you leave here are saved as theirs.</div>}
 
-      {paidOrder ? <Done order={paidOrder} concept={fav?.name ?? "your new website"} first={first} /> : (
+      {paidOrder ? <Done order={paidOrder} first={first} /> : (
         <section className="hero"><div className="wrap">
           <span className="eyebrow">Prepared for {client.businessName}</span>
           <h1>{n > 1 ? `${WORDS[n - 2] ?? n} directions` : "A new direction"} for your <em>new website</em></h1>
@@ -101,8 +100,8 @@ export default async function Portal({ params, searchParams }: { params: Promise
           <section key={c.id} id={`c-${c.id}`} className="concept"><div className="wrap">
             <div className="concept-head">
               <div>
-                <span className="eyebrow">{n > 1 ? `Option ${String(i + 1).padStart(2, "0")}` : "Your design"}</span>
-                <h2>{c.name}</h2>
+                <span className="eyebrow">{n > 1 ? `Option ${String(i + 1).padStart(2, "0")}` : `Prepared for ${client.businessName}`}</span>
+                <h2>{n > 1 ? `Design ${i + 1}` : "Your new website"}</h2>
                 {c.styleDirection && <p>{c.styleDirection}</p>}
                 {swatches.length > 0 && <div className="swatches" aria-label="Colors">{swatches.slice(0, 5).map((s) => <i key={s} style={{ background: s }} />)}</div>}
               </div>
@@ -118,16 +117,16 @@ export default async function Portal({ params, searchParams }: { params: Promise
               <div className="stage">
                 <div className="laptop">
                   <div className="screen">
-                    {live ? <ScaledFrame src={site(c.id)} width={1440} height={900} title={`${c.name} on a laptop`} />
-                      : <img className="shot" src={`/p/${token}/shot/${c.id}/desktop-fold`} alt={`${c.name} home page on a laptop`} />}
+                    {live ? <ScaledFrame src={site(c.id)} width={1440} height={900} title={`Design ${i + 1} on a laptop`} />
+                      : <img className="shot" src={`/p/${token}/shot/${c.id}/desktop-fold`} alt={`Design ${i + 1} home page on a laptop`} />}
                   </div>
                   <div className="base" />
                 </div>
                 <div className="phone">
-                  {live ? <ScaledFrame src={site(c.id)} width={390} height={844} title={`${c.name} on a phone`} />
-                    : <img className="shot" src={`/p/${token}/shot/${c.id}/mobile`} alt={`${c.name} home page on a phone`} />}
+                  {live ? <ScaledFrame src={site(c.id)} width={390} height={844} title={`Design ${i + 1} on a phone`} />
+                    : <img className="shot" src={`/p/${token}/shot/${c.id}/mobile`} alt={`Design ${i + 1} home page on a phone`} />}
                 </div>
-                {href && <a className="stage-link" href={href} target="_blank" rel="noopener" aria-label={`Explore the ${c.name} website`} />}
+                {href && <a className="stage-link" href={href} target="_blank" rel="noopener" aria-label={`Explore design ${i + 1}`} />}
                 {href && <div className="stage-cta"><a className="btn dark" href={href} target="_blank" rel="noopener">Explore the full site ↗</a></div>}
               </div>
             )}
@@ -162,37 +161,40 @@ export default async function Portal({ params, searchParams }: { params: Promise
 
       {!paidOrder && (() => {
         const changes = client.feedback.filter((f) => f.conceptId === fav?.id && f.verdict === "CHANGES").length;
-        const hasSite = audienceOf(client) === "has-website";
-        // Without the hosted offer, the custom build (which includes domain, hosting and launch) is the done-for-you choice.
-        const recommended: OfferKind = hasSite || !cfg.hostedSiteOffer ? "CUSTOM_BUILD" : "HOSTED_SITE";
-        const tiers: { offer: OfferKind; title: string; blurb: string; includes: string[]; cta: string }[] = [
-          { offer: "TEMPLATE_DOWNLOAD", title: "The WordPress theme", blurb: "The design as a ready-to-install WordPress theme. You host and run it yourself.",
-            includes: [`The ${fav?.name ?? "design"} theme, installable in minutes`, "Your details already filled in", "Works with any WordPress host"],
-            cta: "Buy the theme" },
-          { offer: "HOSTED_SITE", title: "Done-for-you launch", blurb: "We set up everything and put it live. You don't touch a thing.",
-            includes: ["Domain registered or connected", "Fast WordPress hosting with SSL", "The site set up with your details", "Live in about a week"],
-            cta: "Launch my site" },
-          { offer: "CUSTOM_BUILD", title: "Custom build", blurb: "We take this design all the way: polished, complete and built around your business.",
-            includes: [changes ? `Every change you asked for (${changes} so far)` : "Every change you ask for", "Extra pages: services, about, contact, gallery", "Copy written and photos sourced with you", ...(hasSite ? ["Your old site's content moved over"] : []), "Domain, hosting and launch included"],
-            cta: "Start my custom build" },
-        ].filter((t) => t.offer !== "HOSTED_SITE" || cfg.hostedSiteOffer) as { offer: OfferKind; title: string; blurb: string; includes: string[]; cta: string }[];
+        const tiers = portalOffers().map((offer) => TIERS[offer](changes));
+        const recommended: OfferKind = "THEME_TWEAKS";
         return (
           <section className="buy" id="buy"><div className="wrap">
             <span className="eyebrow">Your options</span>
-            <h2>{fav ? <>Make <em style={{ color: "var(--gold-2)" }}>{fav.name}</em> yours.</> : "When you've found the one."}</h2>
+            <h2>{fav ? <>Make it <em style={{ color: "var(--gold-2)" }}>yours.</em></> : "When you've found the one."}</h2>
             <p className="lead">{fav
-              ? "Pick how far you'd like us to take it. Secure checkout by card, and hosted plans can be canceled anytime."
+              ? "Take it as it is, have us make a few small changes first, or tell us about something bigger. Secure checkout by card."
               : "Mark your favorite design above, then choose how far you'd like us to take it. Here's what each option includes."}
               {" "}By buying, you agree to our <a href="/terms" target="_blank" style={{ color: "inherit" }}>terms and refund policy</a>.</p>
             <div className="tiers">
               {tiers.map((t) => {
                 const p = cfg.pricing[t.offer];
-                return (
-                  <form key={t.offer} action={checkoutAction.bind(null, token, t.offer)} className={`tier ${t.offer === recommended ? "rec" : ""}`}>
-                    {t.offer === recommended && <span className="flag">Recommended for you</span>}
+                if (QUOTE_ONLY.includes(t.offer)) return (
+                  <form key={t.offer} action={quoteAction.bind(null, token)} className="tier">
                     <h3>{t.title}</h3>
                     <p className="blurb">{t.blurb}</p>
-                    <div className="price"><strong>{money(p.oneTimeCents)}</strong><span>{p.monthlyCents ? `setup + ${money(p.monthlyCents)}/month hosting` : "one time"}</span></div>
+                    <div className="price"><strong>Custom quote</strong><span>priced for what you need</span></div>
+                    <ul>{t.includes.map((x) => <li key={x}>{x}</li>)}</ul>
+                    {quote === "sent"
+                      ? <p className="quote-sent">Thanks! We&apos;ll reply by email within one business day with a price.</p>
+                      : <>
+                        <label className="quote-note"><span>What would you like added or changed?</span>
+                          <textarea name="note" rows={4} required maxLength={2000} placeholder="For example: online booking, a gallery of our work, a page for each service" /></label>
+                        <button className="btn">{t.cta}</button>
+                      </>}
+                  </form>
+                );
+                return (
+                  <form key={t.offer} action={checkoutAction.bind(null, token, t.offer)} className={`tier ${t.offer === recommended ? "rec" : ""}`}>
+                    {t.offer === recommended && <span className="flag">Most popular</span>}
+                    <h3>{t.title}</h3>
+                    <p className="blurb">{t.blurb}</p>
+                    <div className="price"><strong>{money(p.oneTimeCents)}</strong><span>{p.monthlyCents ? `setup + ${money(p.monthlyCents)}/month hosting` : t.offer === "THEME_TWEAKS" ? `one time (theme + ${money(cfg.tweaksCents)} for the changes)` : "one time"}</span></div>
                     <ul>{t.includes.map((x) => <li key={x}>{x}</li>)}</ul>
                     <div className="addons">
                       <span>Add to it</span>
@@ -209,9 +211,9 @@ export default async function Portal({ params, searchParams }: { params: Promise
             <div className="trust"><span>🔒 Secure checkout by Stripe</span><span>Your files and site are yours once paid</span><span>Questions? Just reply to our email</span></div>
             <div className="features-wrap">
               <table className="features">
-                <thead><tr><th>What&apos;s included</th>{tiers.map((t) => <th key={t.offer} className={t.offer === recommended ? "rec" : ""}>{OFFER_NAMES[t.offer]}</th>)}</tr></thead>
+                <thead><tr><th>What&apos;s included</th>{tiers.map((t) => <th key={t.offer} className={t.offer === recommended ? "rec" : ""}>{t.title}</th>)}</tr></thead>
                 <tbody>
-                  {FEATURES.map((f) => (
+                  {FEATURES.filter((f) => tiers.some((t) => f.offers[t.offer].kind !== "no")).map((f) => (
                     <tr key={f.name}><td>{f.name}</td>
                       {tiers.map((t) => {
                         const c = f.offers[t.offer];
@@ -234,22 +236,36 @@ export default async function Portal({ params, searchParams }: { params: Promise
   );
 }
 
+type Tier = { offer: OfferKind; title: string; blurb: string; includes: string[]; cta: string };
+/** The cards in "Your options". `changes`: sections they've marked ✎ so far. */
+const TIERS: Record<OfferKind, (changes: number) => Tier> = {
+  TEMPLATE_DOWNLOAD: () => ({ offer: "TEMPLATE_DOWNLOAD", title: "Ready to install", blurb: "The design as a WordPress theme, exactly as you see it. You set it up yourself.",
+    includes: ["The full WordPress theme, installable in minutes", "Your details already filled in", "Works with any WordPress host"], cta: "Buy the theme" }),
+  THEME_TWEAKS: (changes) => ({ offer: "THEME_TWEAKS", title: "With minor tweaks", blurb: "We make a few small changes first, then send you the theme to set up.",
+    includes: ["Everything in the ready-to-install theme", changes ? `The small changes you marked (${changes} so far)` : "A few small changes you ask for", "Colors, wording, photos or the order of sections"], cta: "Buy with tweaks" }),
+  HOSTED_SITE: () => ({ offer: "HOSTED_SITE", title: "Done-for-you launch", blurb: "We set up everything and put it live. You don't touch a thing.",
+    includes: ["Domain registered or connected", "Fast WordPress hosting with SSL", "The site set up with your details", "Live in about a week"], cta: "Launch my site" }),
+  CUSTOM_BUILD: () => ({ offer: "CUSTOM_BUILD", title: "Major changes", blurb: "New features, extra pages or a bigger rework. Tell us what you need and we'll price it.",
+    includes: ["New features like online booking, galleries or forms", "Extra pages built in the same style", "Larger layout changes"], cta: "Ask for a quote" }),
+};
+
 /** The agency's logo, or its name when no logo is set. light: white, for dark backgrounds. */
 function Logo({ name, src, light }: { name: string; src?: string; light?: boolean }) {
   return src ? <img className={`logo${light ? " light" : ""}`} src={src} alt={name} /> : <span className="logo-text">{name}</span>;
 }
 
 /** After payment: what happens next, step by step, for the offer they bought. */
-function Done({ order, concept, first }: { order: { offer: string; status: string; addons: string[] }; concept: string; first?: string }) {
+function Done({ order, first }: { order: { offer: string; status: string; addons: string[] }; first?: string }) {
   const steps: [string, string][] =
     order.offer === "TEMPLATE_DOWNLOAD" ? [["Payment received", "Thank you. Your receipt is in your inbox."], ["Your theme", "We've emailed a download link, good for 7 days."], [order.addons.includes("INSTALL") ? "We install it" : "Install it", order.addons.includes("INSTALL") ? "Reply with your WordPress login and we'll do the rest within two business days." : "WordPress › Appearance › Themes › Upload."], ["You're live", "Your new site, on your own hosting."]]
+    : order.offer === "THEME_TWEAKS" ? [["Payment received", "Thank you. Your receipt is in your inbox."], ["Your changes", "We make the small changes you asked for."], ["Your theme", "We email you the finished theme to download."], [order.addons.includes("INSTALL") ? "We install it" : "You're live", order.addons.includes("INSTALL") ? "Reply with your WordPress login and we'll do the rest." : "Install it on your own hosting and you're live."]]
     : order.offer === "CUSTOM_BUILD" ? [["Payment received", "Thank you. Your receipt is in your inbox."], ["Kickoff", "We'll be in touch within one business day for photos and details."], ["We build it", "Every page in this style, with the changes you asked for."], ["Review and launch", "A private link to check it, then it goes live."]]
     : [["Payment received", "Thank you. Your receipt is in your inbox."], ["Setup", "We register or connect your domain and set up hosting."], ["Your site", "Built in this style with your details."], ["You're live", "Usually within about a week."]];
   const now = order.status === "FULFILLED" ? 3 : 1;
   return (
     <section className="done"><div className="wrap">
       <span className="eyebrow">You&apos;re all set</span>
-      <h2>{first ? `Thank you, ${first}.` : "Thank you."} {concept} is on its way.</h2>
+      <h2>{first ? `Thank you, ${first}.` : "Thank you."} Your new website is on its way.</h2>
       <p className="muted" style={{ fontSize: 18, maxWidth: "56ch" }}>Here&apos;s what happens next. We&apos;ll keep you posted by email at every step.</p>
       <div className="timeline">
         {steps.map(([t, d], i) => <div key={t} className={i === now ? "now" : ""}><b>{String(i + 1).padStart(2, "0")}</b><strong>{t}</strong><p className="muted" style={{ margin: "6px 0 0", fontSize: 14 }}>{d}</p></div>)}

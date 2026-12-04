@@ -252,6 +252,16 @@ export async function revokeLinksAction(clientId: string) {
 
 // ---- Sales ------------------------------------------------------------------------
 
+/** Sends the theme for a "minor tweaks" order: Eric's uploaded .zip if he changed it by hand, else the design as built. */
+export async function finishTweaksAction(orderId: string, clientId: string, form: FormData) {
+  const { finishTweaks } = await import("@/services/orders");
+  const f = form.get("theme");
+  const upload = f instanceof File && f.size > 0 ? { name: f.name, data: new Uint8Array(await f.arrayBuffer()) } : undefined;
+  await finishTweaks(db, orderId, upload);
+  await runDueJobs(db);
+  revalidatePath(`/admin/clients/${clientId}`);
+}
+
 export async function launchOrderAction(orderId: string, clientId: string) {
   const { launchOrder } = await import("@/services/orders");
   await launchOrder(db, orderId);

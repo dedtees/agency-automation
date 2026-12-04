@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/core/db";
 import type { OfferKind } from "@/core/types";
-import { startCheckout } from "@/services/orders";
+import { requestQuote, startCheckout } from "@/services/orders";
 import { chooseFavorite, submitFeedback } from "@/services/portal";
 
 export async function saveFeedbackAction(token: string, input: { conceptId: string; sectionId?: string | null; rating?: number; verdict?: "APPROVED" | "CHANGES"; comment?: string }) {
@@ -32,4 +32,14 @@ export async function checkoutAction(token: string, offer: OfferKind, form: Form
     redirect(`/p/${token}?problem=checkout#buy`);
   }
   redirect(url);
+}
+
+export async function quoteAction(token: string, form: FormData) {
+  try {
+    await requestQuote(db, token, String(form.get("note") ?? ""));
+  } catch (e) {
+    console.error("quote request failed", e);
+    redirect(`/p/${token}?problem=quote#buy`);
+  }
+  redirect(`/p/${token}?quote=sent#buy`);
 }
