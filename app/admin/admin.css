@@ -3,7 +3,7 @@
   --navy: #1a174a; --navy-2: #2b2d7d; --gold: #b08a4e;
   --bg: #f5f5f8; --card: #fff; --text: #1d1b3a; --muted: #6c6b80; --line: #e4e3ee; --accent: #2b2d7d;
   --ok: #1f7a4d; --warn: #9a6700;
-  --serif: "Fraunces", Georgia, serif; --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Fraunces", Georgia, serif; --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 15px;
 }
 .ad a { color: var(--navy-2); }
@@ -200,7 +200,7 @@
 .ad .q-more { display: block; padding: 10px 18px; font-size: 13px; border-bottom: 1px solid var(--line); }
 .ad .feed { list-style: none; margin: 0; padding: 8px 0; max-height: 420px; overflow: auto; }
 .ad .ev { display: grid; grid-template-columns: 74px 10px minmax(0, 1fr); gap: 10px; padding: 6px 18px; font-size: 13px; }
-.ad .ev time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ad .ev time { color: var(--muted); font: 12.5px/1.6 var(--mono); white-space: nowrap; }
 .ad .ev .d { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; background: #d3d1e3; }
 .ad .ev .d.you { background: var(--gold); }
 .ad .ev .d.client { background: #5b5fd6; }
@@ -216,9 +216,9 @@
 .ad .track { display: flex; gap: 3px; width: 150px; }
 .ad .track i { flex: 1; height: 8px; border-radius: 2px; background: var(--line); }
 .ad .track i.f { background: var(--navy-2); }
-.ad .track i.now { background: var(--navy-2); box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--navy-2); }
-.ad .track i.now.you { background: var(--gold); box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--gold); }
-.ad .track i.now.auto, .ad .track i.now.done { background: var(--ok); box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--ok); }
+.ad .track i.now { background: var(--navy-2); }
+.ad .track i.now.you { background: var(--gold); }
+.ad .track i.now.auto, .ad .track i.now.done { background: var(--ok); }
 .ad .track.off i { background: #eee; }
 .ad .trk-l { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .ad .who { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px; margin-right: 4px; background: #eeedf7; color: var(--muted); }
@@ -241,3 +241,14 @@
   .ad .track { width: 110px; }
   .ad .kpi .spark { display: none; }
 }
+
+/* Matching the approved mockup: active nav, background-jobs status, section numbers, Next wording */
+.ad .ad-bar nav a.on { background: #e6e8fb; }
+.ad .ad-jobs button { border-color: transparent; background: transparent; color: var(--muted); font-size: 13px; }
+.ad .ad-jobs button:hover { background: #f0eff7; border-color: transparent; }
+.ad .ad-jobs .dot { width: 8px; height: 8px; border-radius: 50%; background: #2fbf71; box-shadow: 0 0 0 4px rgba(47,191,113,.15); }
+.ad .ad-jobs .dot.busy { background: var(--gold); box-shadow: 0 0 0 4px rgba(176,138,78,.18); }
+.ad .num { font: 500 11px/1 var(--mono); color: var(--gold); margin-right: 8px; vertical-align: 3px; }
+.ad .status { font-size: 10.5px; letter-spacing: .08em; }
+.ad .clients td.act b { color: var(--navy); }
+.ad .clients td { vertical-align: middle; }

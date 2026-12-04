@@ -3,12 +3,13 @@ import type { ReactNode } from "react";
 import { db } from "@/core/db";
 import { getConfig } from "@/core/config";
 import { runJobsAction } from "./actions";
+import { NavLinks } from "./NavLinks";
 import "./admin.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "PAWA · Pinpoint Automated Website Agency" };
 
-const FONTS = "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@400;500;600&display=swap";
+const FONTS = "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap";
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   if (!process.env.DATABASE_URL) {
@@ -34,13 +35,16 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           {cfg.agencyLogo ? <img src={cfg.agencyLogo} alt={cfg.agencyName} /> : <strong>{cfg.agencyName}</strong>}
           <span>PAWA</span>
         </Link>
-        <nav>
-          <Link href="/admin">Clients</Link>
-          <Link href="/admin/leads">Leads {badge(leads)}</Link>
-          <Link href="/admin/outbox">Outbox {badge(outbox)}</Link>
-        </nav>
+        <NavLinks items={[
+          { href: "/admin", label: "Clients" },
+          { href: "/admin/leads", label: "Leads", badge: badge(leads) },
+          { href: "/admin/outbox", label: "Outbox", badge: badge(outbox) },
+        ]} />
         <form action={runJobsAction} className="ad-jobs">
-          <button title="Background work: building designs, follow-ups, deliveries">{jobs ? `Run ${jobs} queued job${jobs === 1 ? "" : "s"}` : "Run jobs"}</button>
+          <button title="Background work: building designs, follow-ups, deliveries. Click to run what's queued now.">
+            <span className={`dot ${jobs ? "busy" : ""}`} aria-hidden />
+            {jobs ? `Background jobs · ${jobs} queued` : "Background jobs · all caught up"}
+          </button>
         </form>
       </div></header>
       <main className="ad-wrap ad-main">{children}</main>
