@@ -159,3 +159,13 @@ describe("the done-for-you launch is hidden for launch", () => {
     await expect(startCheckout(db, token, "THEME_TWEAKS")).resolves.toMatchObject({ checkoutId: expect.any(String) });
   });
 });
+
+describe("the done-for-you launch is hidden for launch", () => {
+  it("can't be bought unless HOSTED_SITE_OFFER is on", async () => {
+    vi.stubEnv("HOSTED_SITE_OFFER", "");
+    const { token } = await readyToBuy();
+    await expect(startCheckout(db, token, "HOSTED_SITE")).rejects.toThrow(/isn't offered/);
+    expect(await db.order.count()).toBe(0);
+    await expect(startCheckout(db, token, "CUSTOM_BUILD")).resolves.toMatchObject({ checkoutId: expect.any(String) });
+  });
+});
