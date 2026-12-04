@@ -144,7 +144,7 @@ const socialLabel = (url: string) => {
  * profile drafted from the listing, and (by default) concept generation starts
  * so the design options are waiting for his approval.
  */
-export async function approveLead(db: Db, leadId: string, opts: { contactName?: string; email?: string; actor?: string; generate?: boolean } = {}) {
+export async function approveLead(db: Db, leadId: string, opts: { contactName?: string; email?: string; actor?: string; generate?: boolean; approveDesigns?: boolean } = {}) {
   const lead = await db.lead.findUniqueOrThrow({ where: { id: leadId }, include: { search: true } });
   if (lead.status === "APPROVED" && lead.clientId) return db.client.findUniqueOrThrow({ where: { id: lead.clientId } });
   if (!lead.businessName) throw new Error("This lead's details have expired. Run the search again to refresh it.");
@@ -164,7 +164,7 @@ export async function approveLead(db: Db, leadId: string, opts: { contactName?: 
   if (!client.profile) await db.client.update({ where: { id: client.id }, data: { profile: profileFromLead(lead, lead.search?.industry) as any } });
   await db.lead.update({ where: { id: lead.id }, data: { status: "APPROVED", clientId: client.id } });
   await logEvent(db, client.id, "LEAD_APPROVED", { leadId: lead.id, placeId: lead.placeId, score: lead.score }, actor);
-  if ((opts.generate ?? true) && client.stage === "NEW") await requestConcepts(db, client.id, actor, "researched");
+  if ((opts.generate ?? true) && client.stage === "NEW") await requestConcepts(db, client.id, actor, "researched", { approve: opts.approveDesigns });
   return db.client.findUniqueOrThrow({ where: { id: client.id } });
 }
 

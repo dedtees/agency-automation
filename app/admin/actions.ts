@@ -163,6 +163,49 @@ export async function rejectLeadAction(leadId: string) {
   revalidatePath("/admin/leads");
 }
 
+// ---- Lead schedules: recurring searches that approve the best and build designs ----
+
+export async function createScheduleAction(form: FormData) {
+  const { createSchedule } = await import("@/services/schedules");
+  try {
+    await createSchedule(db, {
+      industry: String(form.get("industry") ?? ""), towns: String(form.get("towns") ?? ""),
+      count: Number(form.get("count") ?? 15), weekday: Number(form.get("weekday") ?? 1), hour: Number(form.get("hour") ?? 9),
+      everyWeeks: Number(form.get("everyWeeks") ?? 1), action: String(form.get("action") ?? "build"),
+      startDate: String(form.get("startDate") ?? "") || undefined,
+    });
+  } catch (e: any) {
+    redirect(`/admin/leads?problem=${encodeURIComponent(String(e?.message ?? e).slice(0, 200))}#schedules`);
+  }
+  revalidatePath("/admin/leads");
+  redirect("/admin/leads?scheduled=1#schedules");
+}
+
+export async function runScheduleNowAction(id: string) {
+  const { runSchedule } = await import("@/services/schedules");
+  await runSchedule(db, id, { manual: true }); // problems are saved on the schedule and shown
+  revalidatePath("/admin/leads");
+  revalidatePath("/admin");
+}
+
+export async function pauseScheduleAction(id: string) {
+  const { pauseSchedule } = await import("@/services/schedules");
+  await pauseSchedule(db, id);
+  revalidatePath("/admin/leads");
+}
+
+export async function resumeScheduleAction(id: string) {
+  const { resumeSchedule } = await import("@/services/schedules");
+  await resumeSchedule(db, id);
+  revalidatePath("/admin/leads");
+}
+
+export async function deleteScheduleAction(id: string) {
+  const { deleteSchedule } = await import("@/services/schedules");
+  await deleteSchedule(db, id);
+  revalidatePath("/admin/leads");
+}
+
 // ---- Outreach -----------------------------------------------------------------
 
 /** Saves the client's email (leads from Google come without one) and drafts their invite for approval. */

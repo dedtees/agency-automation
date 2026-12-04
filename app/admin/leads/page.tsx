@@ -3,17 +3,31 @@ import { getConfig } from "@/core/config";
 import { db } from "@/core/db";
 import { TRADES } from "@/intake/industries";
 import { LEAD_DETAIL_DAYS } from "@/services/leads";
-import { approveLeadAction, createLeadSearchAction, rejectLeadAction, rerunLeadSearchAction, stopLeadSearchAction } from "../actions";
+import { MAX_PER_RUN, SCHEDULE_TZ, WEEKDAYS, describeRun, describeSchedule } from "@/services/schedules";
+import {
+  approveLeadAction, createLeadSearchAction, createScheduleAction, deleteScheduleAction, pauseScheduleAction, rejectLeadAction,
+  rerunLeadSearchAction, resumeScheduleAction, runScheduleNowAction, stopLeadSearchAction,
+} from "../actions";
 
 // A search reads up to three pages of Google results during the request.
 export const maxDuration = 60;
 
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
-export default async function Leads() {
+const when = (d: Date) => d.toLocaleString("en-US", { timeZone: SCHEDULE_TZ, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).replace(":00", "");
+const ACTION_LABEL: Record<string, string> = {
+  find: "Add them to my review list",
+  build: "Approve the best ones and build their designs for my review",
+  ready: "Approve the best ones and their designs, ready to contact",
+};
+
+export default async function Leads({ searchParams }: { searchParams: Promise<{ problem?: string; scheduled?: string }> }) {
+  const { problem, scheduled } = await searchParams;
   const hasKey = !!getConfig().googlePlacesKey;
-  const [searches, leads, approved, counts] = await Promise.all([
-    db.leadSearch.findMany({ orderBy: { createdAt: "desc" }, take: 20 }),
+  const [schedules, toContact, searches, leads, approved, counts] = await Promise.all([
+    db.leadSchedule.findMany({ orderBy: { createdAt: "asc" } }),
+    db.client.findMany({ where: { stage: "READY_TO_INVITE", email: null, leads: { some: {} } }, orderBy: { updatedAt: "desc" }, take: 50 }),
+    db.leadSearch.findMany({ where: { scheduleId: null }, orderBy: { createdAt: "desc" }, take: 20 }),
     db.lead.findMany({ where: { status: "NEW" }, orderBy: [{ score: "desc" }, { createdAt: "asc" }], take: 100, include: { search: true } }),
     db.lead.findMany({ where: { status: "APPROVED" }, orderBy: { updatedAt: "desc" }, take: 10, include: { client: true } }),
     db.lead.groupBy({ by: ["status"], _count: true }),
@@ -36,6 +50,83 @@ export default async function Leads() {
         </div>
       )}
 
+      <h2 id="schedules" className="section-title" style={{ marginTop: 28 }}>Schedules</h2>
+      <p className="muted sm">Have the search run by itself, for example 15 hair salons every other Monday. Each run looks through your towns in order until it has enough businesses with no website. Nothing is ever sent: invites wait in the <Link href="/admin/outbox">Outbox</Link> for you.</p>
+      {problem && <div className="next-step" style={{ background: "#fbf1dc", color: "#7a5200" }}>{problem}</div>}
+      {scheduled && <div className="next-step">Schedule saved. It runs on its own from now on.</div>}
+      {schedules.map((s) => {
+        const ran = describeRun(s);
+        return (
+          <div key={s.id} className="card schedule">
+            <div className="schedule-head">
+              <div>
+                <strong>{s.count} × {s.industry}</strong> <span className="muted">in {s.towns.join("; ")}</span>
+                <div className="sm">{describeSchedule(s)} · {ACTION_LABEL[s.action] ?? s.action}</div>
+                <div className="muted sm">
+                  {s.active && s.nextRunAt ? <>Next run <strong>{when(s.nextRunAt)}</strong></> : <span className="pill">paused</span>}
+                  {s.lastRunAt && <> · Last run {when(s.lastRunAt)}{ran ? `: ${ran}` : ""}</>}
+                </div>
+                {s.lastError && <div className="sm" style={{ color: "var(--warn)" }}>{s.lastError}</div>}
+              </div>
+              <div className="btn-row">
+                <form action={runScheduleNowAction.bind(null, s.id)}><button disabled={!hasKey}>Run now</button></form>
+                {s.active
+                  ? <form action={pauseScheduleAction.bind(null, s.id)}><button>Pause</button></form>
+                  : <form action={resumeScheduleAction.bind(null, s.id)}><button>Resume</button></form>}
+                <form action={deleteScheduleAction.bind(null, s.id)}><button>Delete</button></form>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+      <form action={createScheduleAction} className="card schedule-form">
+        <h3>New schedule</h3>
+        <div className="form-row">
+          <label style={{ flex: "0 0 90px" }}>How many
+            <input name="count" type="number" min={1} max={MAX_PER_RUN} defaultValue={15} required />
+          </label>
+          <label style={{ flex: "1 1 200px" }}>Type of business
+            <input name="industry" list="trades" placeholder="hair salon" required />
+          </label>
+          <label style={{ flex: "2 1 280px" }}>Towns, one per line (searched in order)
+            <textarea name="towns" rows={2} placeholder={"Somerville, NJ\nBridgewater, NJ"} required />
+          </label>
+        </div>
+        <div className="form-row" style={{ marginTop: 8 }}>
+          <label>Every
+            <select name="everyWeeks" defaultValue="2"><option value="1">week</option><option value="2">other week</option><option value="3">3 weeks</option><option value="4">4 weeks</option></select>
+          </label>
+          <label>On
+            <select name="weekday" defaultValue="1">{WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select>
+          </label>
+          <label>At (Eastern)
+            <select name="hour" defaultValue="9">{Array.from({ length: 15 }, (_, i) => i + 6).map((h) => <option key={h} value={h}>{h % 12 || 12} {h < 12 ? "AM" : "PM"}</option>)}</select>
+          </label>
+          <label>Starting
+            <input name="startDate" type="date" />
+          </label>
+          <label style={{ flex: "1 1 300px" }}>Then
+            <select name="action" defaultValue="build">{Object.entries(ACTION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          </label>
+          <button className="primary" disabled={!hasKey}>Save schedule</button>
+        </div>
+        <p className="muted sm" style={{ margin: "8px 0 0" }}>Leave Starting empty to begin on the next matching day. Google doesn&apos;t give email addresses, so businesses that are ready to contact are listed below with their phone number. Open one to text them their link, or add an email to draft an invite.</p>
+      </form>
+
+      {toContact.length > 0 && (
+        <div className="card">
+          <h3>Ready to contact <span className="muted" style={{ fontWeight: 400 }}>designs approved, no email yet</span></h3>
+          <table className="contact-list"><tbody>{toContact.map((c) => (
+            <tr key={c.id}>
+              <td><Link href={`/admin/clients/${c.id}`}><strong>{c.businessName}</strong></Link><div className="muted sm">{[c.industry, c.city].filter(Boolean).join(" · ")}</div></td>
+              <td className="phone">{c.phone ? <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`}>{c.phone}</a> : <span className="muted">no phone</span>}</td>
+              <td style={{ textAlign: "right" }}><Link href={`/admin/clients/${c.id}`} className="btn">Open</Link></td>
+            </tr>
+          ))}</tbody></table>
+        </div>
+      )}
+
+      <h2 className="section-title">Quick search</h2>
       <form action={createLeadSearchAction} className="card form-row">
         <label style={{ flex: "1 1 200px" }}>Type of business
           <input name="industry" list="trades" placeholder="plumber, hair salon, pizza…" required />
