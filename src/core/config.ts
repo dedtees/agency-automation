@@ -35,6 +35,9 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
     /** Signs short-lived download links for purchased templates. Required in production. */
     downloadSigningSecret: env.DOWNLOAD_SIGNING_SECRET || (env.NODE_ENV === "production" ? undefined : "dev-only-download-secret"),
 
+    /** "Done-for-you launch" (HOSTED_SITE) is hidden until hosting is automated; HOSTED_SITE_OFFER=true shows it. */
+    hostedSiteOffer: bool(env.HOSTED_SITE_OFFER, false),
+
     providers: {
       concepts: env.CONCEPT_PROVIDER ?? "researched", // researched (writes from Client.profile, else falls back to library) | library
       // The real theme builder in production; the stub only in local dev and tests.

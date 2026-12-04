@@ -93,6 +93,7 @@ export function quote(offer: OfferKind, addons: string[] = []) {
 }
 
 export async function startCheckout(db: Db, token: string, offer: OfferKind, addons: string[] = []) {
+  if (offer === "HOSTED_SITE" && !getConfig().hostedSiteOffer) throw new Error("The done-for-you launch isn't offered right now");
   const { clientId } = await resolvePortal(db, token);
   let client = await db.client.findUniqueOrThrow({ where: { id: clientId } });
   if (!client.favoriteConceptId) {

@@ -162,7 +162,9 @@ export default async function Portal({ params, searchParams }: { params: Promise
 
       {!paidOrder && (() => {
         const changes = client.feedback.filter((f) => f.conceptId === fav?.id && f.verdict === "CHANGES").length;
-        const recommended: OfferKind = audienceOf(client) === "has-website" ? "CUSTOM_BUILD" : "HOSTED_SITE";
+        const hasSite = audienceOf(client) === "has-website";
+        // Without the hosted offer, the custom build (which includes domain, hosting and launch) is the done-for-you choice.
+        const recommended: OfferKind = hasSite || !cfg.hostedSiteOffer ? "CUSTOM_BUILD" : "HOSTED_SITE";
         const tiers: { offer: OfferKind; title: string; blurb: string; includes: string[]; cta: string }[] = [
           { offer: "TEMPLATE_DOWNLOAD", title: "The WordPress theme", blurb: "The design as a ready-to-install WordPress theme. You host and run it yourself.",
             includes: [`The ${fav?.name ?? "design"} theme, installable in minutes`, "Your details already filled in", "Works with any WordPress host"],
@@ -171,16 +173,17 @@ export default async function Portal({ params, searchParams }: { params: Promise
             includes: ["Domain registered or connected", "Fast WordPress hosting with SSL", "The site set up with your details", "Live in about a week"],
             cta: "Launch my site" },
           { offer: "CUSTOM_BUILD", title: "Custom build", blurb: "We take this design all the way: polished, complete and built around your business.",
-            includes: [changes ? `Every change you asked for (${changes} so far)` : "Every change you ask for", "Extra pages: services, about, contact, gallery", "Copy written and photos sourced with you", ...(recommended === "CUSTOM_BUILD" ? ["Your old site's content moved over"] : []), "Domain, hosting and launch included"],
+            includes: [changes ? `Every change you asked for (${changes} so far)` : "Every change you ask for", "Extra pages: services, about, contact, gallery", "Copy written and photos sourced with you", ...(hasSite ? ["Your old site's content moved over"] : []), "Domain, hosting and launch included"],
             cta: "Start my custom build" },
-        ];
+        ].filter((t) => t.offer !== "HOSTED_SITE" || cfg.hostedSiteOffer) as { offer: OfferKind; title: string; blurb: string; includes: string[]; cta: string }[];
         return (
           <section className="buy" id="buy"><div className="wrap">
             <span className="eyebrow">Your options</span>
             <h2>{fav ? <>Make <em style={{ color: "var(--gold-2)" }}>{fav.name}</em> yours.</> : "When you've found the one."}</h2>
             <p className="lead">{fav
               ? "Pick how far you'd like us to take it. Secure checkout by card, and hosted plans can be canceled anytime."
-              : "Mark your favorite design above, then choose how far you'd like us to take it. Here's what each option includes."}</p>
+              : "Mark your favorite design above, then choose how far you'd like us to take it. Here's what each option includes."}
+              {" "}By buying, you agree to our <a href="/terms" target="_blank" style={{ color: "inherit" }}>terms and refund policy</a>.</p>
             <div className="tiers">
               {tiers.map((t) => {
                 const p = cfg.pricing[t.offer];
@@ -225,7 +228,7 @@ export default async function Portal({ params, searchParams }: { params: Promise
 
       <footer><div className="wrap">
         <span className="by">Designed by <Logo name={cfg.agencyName} src={cfg.agencyLogo} /></span>
-        <span>Questions? Just reply to the email we sent you.</span>
+        <span>Questions? Just reply to the email we sent you. · <a href="/terms">Terms and refunds</a> · <a href="/privacy">Privacy</a></span>
       </div></footer>
     </main>
   );

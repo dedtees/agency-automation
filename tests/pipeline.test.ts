@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sentLog } from "../src/integrations/email/console";
 import { runDueJobs } from "../src/jobs/queue";
 import { InvalidTransitionError, transition } from "../src/pipeline/engine";
@@ -68,7 +68,7 @@ describe("a link texted before any invite email", () => {
     const portal = await loadPortal(db, token, { preview: true });
     expect((await db.client.findUniqueOrThrow({ where: { id: c.id } })).stage).toBe("READY_TO_INVITE");
     await chooseFavorite(db, token, portal.concepts[1].id);
-    await startCheckout(db, token, "HOSTED_SITE");
+    await startCheckout(db, token, "CUSTOM_BUILD");
     expect((await db.client.findUniqueOrThrow({ where: { id: c.id } })).stage).toBe("CHECKOUT_STARTED");
   });
 
@@ -128,7 +128,8 @@ describe("full flow with fake providers", () => {
     expect(sentLog.at(-1)!.subject).toMatch(/WordPress template/);
   });
 
-  it("hosted site: provisions a site and records the subscription", async () => {
+  it("hosted site (when offered): provisions a site and records the subscription", async () => {
+    vi.stubEnv("HOSTED_SITE_OFFER", "true");
     const { client, token } = await toInvited();
     const { concepts } = await loadPortal(db, token);
     await chooseFavorite(db, token, concepts[1].id);
@@ -138,6 +139,7 @@ describe("full flow with fake providers", () => {
     const order = await db.order.findFirstOrThrow({ where: { clientId: client.id }, include: { deployment: true } });
     expect(order).toMatchObject({ status: "FULFILLED", subscriptionId: "sub_123", monthlyCents: 4900 });
     expect(order.deployment?.siteUrl).toMatch(/^https:\/\//);
+    vi.unstubAllEnvs();
   });
 
   it("portal never exposes unapproved concepts and rejects bad tokens", async () => {
