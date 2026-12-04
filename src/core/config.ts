@@ -24,6 +24,8 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
     /** Eric must approve generated concepts before a client can see them. */
     conceptsRequireApproval: bool(env.CONCEPTS_REQUIRE_APPROVAL, true),
     conceptsPerClient: int(env.CONCEPTS_PER_CLIENT, 3),
+    /** Leads found on Google (approved by hand or by a schedule) get one design direction. */
+    leadConceptsPerClient: int(env.LEAD_CONCEPTS_PER_CLIENT, 1),
     /** How long a client's private preview link stays open. Short enough to create urgency and limit sharing. */
     portalLinkDays: int(env.PORTAL_LINK_DAYS, 21),
 
@@ -33,9 +35,13 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
     /** Signs short-lived download links for purchased templates. Required in production. */
     downloadSigningSecret: env.DOWNLOAD_SIGNING_SECRET || (env.NODE_ENV === "production" ? undefined : "dev-only-download-secret"),
 
+    /** "Done-for-you launch" (HOSTED_SITE) is hidden until hosting is automated; HOSTED_SITE_OFFER=true shows it. */
+    hostedSiteOffer: bool(env.HOSTED_SITE_OFFER, false),
+
     providers: {
       concepts: env.CONCEPT_PROVIDER ?? "researched", // researched (writes from Client.profile, else falls back to library) | library
-      templates: env.TEMPLATE_PROVIDER ?? "fake",     // fake | wp-block-theme
+      // The real theme builder in production; the stub only in local dev and tests.
+      templates: env.TEMPLATE_PROVIDER ?? (env.VERCEL ? "wp-block-theme" : "fake"), // fake | wp-block-theme
       email: env.EMAIL_PROVIDER ?? "console",         // console | outlook | resend
       payments: env.PAYMENT_PROVIDER ?? "fake",       // fake | stripe
       hosting: env.HOSTING_PROVIDER ?? "fake",        // fake | wp-engine | kinsta | vps-wpcli ...

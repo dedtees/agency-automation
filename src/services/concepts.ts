@@ -6,13 +6,13 @@ import type { SiteVoice } from "../research/voice";
 
 /** Generate concepts for a client (run by the worker via the GENERATE_CONCEPTS job). */
 /** `approve`: a lead schedule set to "ready" approves the designs itself, so the invite is drafted straight away. */
-export async function generateConcepts(db: Db, clientId: string, generator?: string, opts: { approve?: boolean } = {}) {
+export async function generateConcepts(db: Db, clientId: string, generator?: string, opts: { approve?: boolean; count?: number } = {}) {
   const client = await db.client.findUniqueOrThrow({ where: { id: clientId } });
   const gen = providers.concepts(generator);
   const builder = providers.templates();
   const audit = await db.siteAudit.findFirst({ where: { clientId }, orderBy: { createdAt: "desc" } });
   const voice = (audit?.report as { voice?: SiteVoice } | undefined)?.voice;
-  const drafts = await gen.generate({ ...client, voice }, getConfig().conceptsPerClient);
+  const drafts = await gen.generate({ ...client, voice }, opts.count ?? getConfig().conceptsPerClient);
 
   // Regeneration replaces earlier concepts. Approved ones are replaced too: this only
   // runs before the invite goes out (see REQUEST_CONCEPTS), so the client hasn't seen them.
@@ -50,8 +50,8 @@ export async function approveConcepts(db: Db, clientId: string, actor = "owner",
 }
 
 /** `generator` overrides CONCEPT_PROVIDER for this one request (case studies always use "researched"). */
-export async function requestConcepts(db: Db, clientId: string, actor = "owner", generator?: string, opts: { approve?: boolean } = {}) {
+export async function requestConcepts(db: Db, clientId: string, actor = "owner", generator?: string, opts: { approve?: boolean; count?: number } = {}) {
   await transition(db, clientId, "REQUEST_CONCEPTS", { actor });
-  await db.job.create({ data: { type: "GENERATE_CONCEPTS", payload: { clientId, ...(generator ? { generator } : {}), ...(opts.approve ? { approve: true } : {}) } } });
+  await db.job.create({ data: { type: "GENERATE_CONCEPTS", payload: { clientId, ...(generator ? { generator } : {}), ...(opts.approve ? { approve: true } : {}), ...(opts.count ? { count: opts.count } : {}) } } });
   await logEvent(db, clientId, "JOB_QUEUED", { type: "GENERATE_CONCEPTS" });
 }

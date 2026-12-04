@@ -71,7 +71,7 @@ export function complianceFooter(client: { id: string; businessName: string }) {
     "",
     "--",
     `${cfg.agencyName} · ${cfg.agencyPostalAddress}`,
-    `You're getting this because we designed website options for ${client.businessName}. This is a promotional email from ${cfg.agencyName}.`,
+    `You're getting this because we designed a website for ${client.businessName}. This is a promotional email from ${cfg.agencyName}.`,
     `Don't want to hear from us? Unsubscribe here: ${unsubscribeUrl(client.id)}`,
   ].join("\n");
 }
@@ -101,6 +101,11 @@ async function siteIssues(db: Db, clientId: string) {
   return [...r.findings].sort((a, b) => rank[a.severity] - rank[b.severity]).filter((f) => f.severity !== "low").slice(0, 2).map((f) => f.title);
 }
 
+const NUM = ["", "one", "two", "three", "four", "five"];
+/** How many designs the client will see (the approved ones). */
+// (Drafted before any are approved, as in tests, it falls back to the house default of three.)
+const designCount = async (db: Db, clientId: string) => (await db.concept.count({ where: { clientId, status: "APPROVED" } })) || 3;
+
 /** Step 1: the invite with their private link. */
 export async function writeInvite(db: Db, client: ClientRow, link: { url: string; expiresAt: Date }) {
   const cfg = getConfig();
@@ -108,18 +113,20 @@ export async function writeInvite(db: Db, client: ClientRow, link: { url: string
   const trade = (p?.industry ?? client.industry ?? "business").toLowerCase();
   const town = client.city ?? p?.address.city;
   const until = fmtDate(link.expiresAt);
+  const n = await designCount(db, client.id);
+  const one = n <= 1, count = NUM[n] ?? String(n);
   if (audienceOf(client) === "no-website") {
     return {
       subject: `Website designs for ${client.businessName}`,
       body: [
         `Hi ${firstName(client)},`,
         ``,
-        `When someone in ${town ?? "your area"} searches for a ${trade}, the businesses with a website tend to get the call. ${client.businessName} doesn't have a site of its own yet, so we designed three options for you, built from your Google listing.`,
+        `When someone in ${town ?? "your area"} searches for a ${trade}, the businesses with a website tend to get the call. ${client.businessName} doesn't have a site of its own yet, so we designed ${one ? "a website for you" : `${count} options for you`}, built from your Google listing.`,
         ``,
         `Have a look here (a private link, just for you, open until ${until}):`,
         link.url,
         ``,
-        `Tick the parts you like, tell us what you'd change, and pick a favorite. If one feels right, we can hand you the WordPress theme, or take care of everything: domain, hosting and setup, so you're live in about a week.`,
+        `${one ? "Tick the parts you like and tell us what you'd change. If it feels right, we can" : "Tick the parts you like, tell us what you'd change, and pick a favorite. If one feels right, we can"} hand you the WordPress theme, or take care of everything: domain, hosting and setup, so you're live in about a week.`,
         ``,
         `${cfg.agencyName}`,
       ].join("\n"),
@@ -127,14 +134,14 @@ export async function writeInvite(db: Db, client: ClientRow, link: { url: string
   }
   const issues = await siteIssues(db, client.id);
   return {
-    subject: `${client.businessName}: three ideas for a new website`,
+    subject: one ? `${client.businessName}: an idea for a new website` : `${client.businessName}: ${count} ideas for a new website`,
     body: [
       `Hi ${firstName(client)},`,
       ``,
-      `We took a fresh look at ${client.businessName}'s website and designed three new directions for it, using your own services, team and wording.`,
+      `We took a fresh look at ${client.businessName}'s website and designed ${one ? "a new direction" : `${count} new directions`} for it, using your own services, team and wording.`,
       ...(issues.length ? [``, `While we were at it, we noticed a couple of things worth fixing on the current site:`, ...issues.map((i) => `  • ${i}`)] : []),
       ``,
-      `Here they are (a private link, just for you, open until ${until}):`,
+      `${one ? "Here it is" : "Here they are"} (a private link, just for you, open until ${until}):`,
       link.url,
       ``,
       `Approve the sections you like and flag anything you'd change. From there we can hand over the WordPress theme, or build it out properly: the full site, polished, moved over and looked after.`,
@@ -145,7 +152,7 @@ export async function writeInvite(db: Db, client: ClientRow, link: { url: string
 }
 
 /** Steps 2 and 3. */
-export function writeFollowUp(client: ClientRow, step: 2 | 3, link: { url: string; expiresAt: Date }) {
+export function writeFollowUp(client: ClientRow, step: 2 | 3, link: { url: string; expiresAt: Date }, designs = 3) {
   const cfg = getConfig();
   const until = fmtDate(link.expiresAt);
   if (step === 2) {
@@ -154,21 +161,21 @@ export function writeFollowUp(client: ClientRow, step: 2 | 3, link: { url: strin
       body: [
         `Hi ${firstName(client)},`,
         ``,
-        `Just making sure this didn't get buried. The three designs we made for ${client.businessName} are here:`,
+        designs <= 1 ? `Just making sure this didn't get buried. The website design we made for ${client.businessName} is here:` : `Just making sure this didn't get buried. The ${NUM[designs] ?? designs} designs we made for ${client.businessName} are here:`,
         link.url,
         ``,
-        `It takes about two minutes to look through them. Even a quick "not for us" helps.`,
+        `It takes about two minutes to look through ${designs <= 1 ? "it" : "them"}. Even a quick "not for us" helps.`,
         ``,
         `${cfg.agencyName}`,
       ].join("\n"),
     };
   }
   return {
-    subject: `Your ${client.businessName} designs are open until ${until}`,
+    subject: `Your ${client.businessName} ${designs <= 1 ? "design is" : "designs are"} open until ${until}`,
     body: [
       `Hi ${firstName(client)},`,
       ``,
-      `Last note from us on this. Your private link to the ${client.businessName} designs stays open until ${until}, then we archive them:`,
+      `Last note from us on this. Your private link to the ${client.businessName} ${designs <= 1 ? "design" : "designs"} stays open until ${until}, then we archive ${designs <= 1 ? "it" : "them"}:`,
       link.url,
       ``,
       `If the timing isn't right, no problem. Just reply and we'll leave it there.`,
@@ -206,7 +213,7 @@ export async function draftDueFollowUps(db: Db, now = new Date()) {
     const live = c.portal.filter((a) => !a.revokedAt && a.expiresAt > now).sort((a, b) => +b.expiresAt - +a.expiresAt)[0];
     if (!live) continue; // the link expired: nothing to follow up on
     const link = await createPortalLink(db, c.id, { expiresAt: live.expiresAt });
-    const { subject, body } = writeFollowUp(c, step, link);
+    const { subject, body } = writeFollowUp(c, step, link, await designCount(db, c.id));
     await db.outboundMessage.create({ data: { clientId: c.id, kind: "FOLLOW_UP", step, toEmail: c.email!, subject, body, status: "PENDING_APPROVAL" } });
     await logEvent(db, c.id, "FOLLOW_UP_DRAFTED", { step });
     drafted++;
