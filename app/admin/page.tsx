@@ -50,6 +50,8 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const withClient = clients.filter((c) => ["INVITED", "REVIEWING", "FAVORITE_SELECTED", "CHECKOUT_STARTED"].includes(c.stage));
   const opened = withClient.filter((c) => c.portal.some((a) => a.viewCount > 0)).length;
   const needYou = clients.filter((c) => needsOwner(c.stage));
+  /** Clients still moving through the pipeline (not delivered, on hold or lost), for the Need you meter. */
+  const working = clients.filter((c) => trackIndex(c.stage) >= 0 && c.stage !== "DELIVERED").slice(0, 12);
   const byStage = (s: string) => needYou.filter((c) => c.stage === s).length;
   const needBits = [
     byStage("CONCEPTS_IN_REVIEW") && plural(byStage("CONCEPTS_IN_REVIEW"), "design set") + " to approve",
@@ -89,6 +91,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         <Link href={href("prepare")} className={`kpi ${needYou.length ? "hot" : ""}`}>
           <span>Need you</span><strong>{needYou.length}</strong>
           <em>{needBits.length ? needBits.join(" · ") : "nothing to make, approve or send"}</em>
+          {working.length > 0 && <div className="meter" aria-hidden>{working.map((c, i) => <i key={c.id} className={i < needYou.length ? "f" : ""} />)}</div>}
         </Link>
         <Link href="/admin/outbox" className={`kpi ${pendingEmails ? "hot" : ""}`}><span>Emails to approve</span><strong>{pendingEmails}</strong><em>nothing sends until you do</em></Link>
         <Link href={href("client")} className="kpi">
@@ -98,13 +101,13 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         </Link>
         <Link href={href("paid")} className="kpi">
           <span>Sold this month</span><strong>{money(thisMonth.reduce((n, o) => n + o.oneTimeCents, 0))}</strong>
-          <em>{allOrders.length ? `${money(allOrders.reduce((n, o) => n + o.oneTimeCents, 0))} all time` : "no orders yet"}{allOrders.some((o) => o.monthlyCents) ? ` · ${money(allOrders.reduce((n, o) => n + (o.monthlyCents ?? 0), 0))}/mo recurring` : ""}</em>
+          <em>{thisMonth.length ? plural(thisMonth.length, "order") : allOrders.length ? `${money(allOrders.reduce((n, o) => n + o.oneTimeCents, 0))} all time` : "no orders yet"}{allOrders.some((o) => o.monthlyCents) ? ` · ${money(allOrders.reduce((n, o) => n + (o.monthlyCents ?? 0), 0))}/mo recurring` : ""}</em>
           {salesLine.some((v) => v > 0) && <svg className="spark" width="72" height="26" aria-label="Sales over the last 30 days"><polyline points={sparkPoints(salesLine, 72, 26)} /></svg>}
         </Link>
       </div>
 
       <section className="flow" aria-label="Pipeline">
-        <div className="flow-head"><h2>Pipeline</h2><span className="muted sm">Pick a stage to filter the client list</span></div>
+        <div className="flow-head"><h2><span className="num">01</span>Pipeline</h2><span className="muted sm">Click a stage to filter the list below</span></div>
         <div className="stages">
           {PHASES.map((p) => {
             const inPhase = clients.filter((c) => p.stages.includes(c.stage as never));
@@ -127,7 +130,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
 
       <div className="dash-cols">
         <section className="panel">
-          <div className="ph"><h2>Your queue</h2><span className={`status ${todo ? "" : "calm"}`}>{todo ? `${todo} waiting on you` : "All clear"}</span></div>
+          <div className="ph"><h2><span className="num">02</span>Your queue</h2><span className={`status ${todo ? "" : "calm"}`}>{todo ? `${todo} WAITING ON YOU` : "ALL CLEAR"}</span></div>
           {todo === 0 && <p className="muted sm q-empty">Nothing waiting on you. New designs, replies and payments will show up here.</p>}
           {queue.slice(0, 6).map((c, i) => (
             <div key={c.id} className="q">
@@ -170,7 +173,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         </section>
 
         <section className="panel">
-          <div className="ph"><h2>Latest activity</h2><span className="status live" title="This page refreshes itself every minute">Updates every minute</span></div>
+          <div className="ph"><h2><span className="num">03</span>Live activity</h2><span className="status live" title="This page refreshes itself every minute">LIVE</span></div>
           {activity.length === 0 ? <p className="muted sm q-empty">Client visits, notes, payments and finished designs will show here.</p> : (
             <ol className="feed">
               {activity.map((a, i) => (
@@ -186,7 +189,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       </div>
 
       <div className="list-head" id="clients">
-        <h2>{active ? active.label : "All clients"} <span className="muted sm">· {shown.length}{active ? <> · <Link href={href()}>show all</Link></> : null}</span></h2>
+        <h2><span className="num">04</span>{active ? active.label : "All clients"} <span className="muted sm">· {shown.length}{active ? <> · <Link href={href()}>show all</Link></> : null}</span></h2>
         <form className="search" action="/admin">
           {phase && <input type="hidden" name="phase" value={phase} />}
           <input name="q" defaultValue={q} placeholder="Search name, email, town…" aria-label="Search clients" />
@@ -222,7 +225,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
                       </div>
                       <div className="trk-l">{stageLabel(c.stage)}{fav ? ` · ★ ${fav.name}` : ""}{notes ? ` · ${plural(notes, "note")}` : ""}</div>
                     </td>
-                    <td className="sm"><span className={`who ${m.who}`}>{MOVER_LABEL[m.who]}</span> {m.short}</td>
+                    <td className="act sm">{m.who === "you" ? <><b>You:</b> {m.short}</> : m.who === "client" ? <>Them: {m.short}</> : m.who === "auto" ? <>Nothing to do. PAWA is {m.short}.</> : <span className="muted">{MOVER_LABEL[m.who]}: {m.short}</span>}</td>
                     <td className="sm">{c.portal.length ? (views ? <>{plural(views, "view")}{last && <div className="muted">last {ago(last)}</div>}</> : <span className="muted">not opened</span>) : <span className="muted">none yet</span>}</td>
                     <td className="sm">{sold.length ? money(sold.reduce((n, o) => n + o.oneTimeCents, 0)) : <span className="muted">none yet</span>}</td>
                     <td className="muted sm">{ago(c.updatedAt)}</td>
