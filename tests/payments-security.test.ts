@@ -99,6 +99,6 @@ describe("refunds", () => {
     expect(await db.pipelineEvent.count({ where: { type: "ORDER_PARTLY_REFUNDED" } })).toBe(1);
     await handlePaymentEvent(db, { type: "payment.refunded", checkoutId: "cs_live_123", full: true, amountCents: 49_900 });
     const d = await db.templateDelivery.findFirstOrThrow({ where: { orderId: order.id } });
-    expect(+d.expiresAt).toBeLessThanOrEqual(Date.now());
+    expect(+d.expiresAt!).toBeLessThanOrEqual(Date.now());
   });
 });
