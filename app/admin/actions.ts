@@ -75,6 +75,7 @@ export async function requestConceptsAction(clientId: string) {
   await requestConcepts(db, clientId);
   await runDueJobs(db); // dev convenience; in production the worker picks it up
   revalidatePath(`/admin/clients/${clientId}`);
+  revalidatePath("/admin"); // also started from the dashboard's queue
 }
 
 export async function approveConceptsAction(clientId: string, form: FormData) {
