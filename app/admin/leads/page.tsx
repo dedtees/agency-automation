@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getConfig } from "@/core/config";
 import { db } from "@/core/db";
 import { TRADES } from "@/intake/industries";
+import { describeCriteria, parseCriteria } from "@/intake/leadCriteria";
+import { CriteriaFields } from "./CriteriaFields";
 import { LEAD_DETAIL_DAYS } from "@/services/leads";
 import { MAX_PER_RUN, SCHEDULE_TZ, WEEKDAYS, describeRun, describeSchedule } from "@/services/schedules";
 import {
@@ -62,6 +64,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<{ 
               <div>
                 <strong>{s.count} × {s.industry}</strong> <span className="muted">in {s.towns.join("; ")}</span>
                 <div className="sm">{describeSchedule(s)} · {ACTION_LABEL[s.action] ?? s.action}</div>
+                {describeCriteria(parseCriteria(s.criteria)) && <div className="muted sm">Only: {describeCriteria(parseCriteria(s.criteria))}</div>}
                 <div className="muted sm">
                   {s.active && s.nextRunAt ? <>Next run <strong>{when(s.nextRunAt)}</strong></> : <span className="pill">paused</span>}
                   {s.lastRunAt && <> · Last run {when(s.lastRunAt)}{ran ? `: ${ran}` : ""}</>}
@@ -110,6 +113,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<{ 
           </label>
           <button className="primary" disabled={!hasKey}>Save schedule</button>
         </div>
+        <CriteriaFields />
         <p className="muted sm" style={{ margin: "8px 0 0" }}>Leave Starting empty to begin on the next matching day. Google doesn&apos;t give email addresses, so businesses that are ready to contact are listed below with their phone number. Open one to text them their link, or add an email to draft an invite.</p>
       </form>
 
@@ -126,8 +130,9 @@ export default async function Leads({ searchParams }: { searchParams: Promise<{ 
         </div>
       )}
 
-      <h2 className="section-title">Quick search</h2>
-      <form action={createLeadSearchAction} className="card form-row">
+      <h2 id="quick" className="section-title">Quick search</h2>
+      <form action={createLeadSearchAction} className="card">
+        <div className="form-row">
         <label style={{ flex: "1 1 200px" }}>Type of business
           <input name="industry" list="trades" placeholder="plumber, hair salon, pizza…" required />
         </label>
@@ -139,6 +144,8 @@ export default async function Leads({ searchParams }: { searchParams: Promise<{ 
           <input type="checkbox" name="repeat" style={{ width: "auto" }} /> Look again every week
         </label>
         <button className="primary" disabled={!hasKey}>Find businesses without a website</button>
+        </div>
+        <CriteriaFields />
       </form>
 
       {searches.length > 0 && (
@@ -146,7 +153,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<{ 
           <h3 style={{ marginTop: 0 }}>Searches</h3>
           <table><tbody>{searches.map((s) => (
             <tr key={s.id}>
-              <td><strong>{s.industry}</strong> in {s.town}</td>
+              <td><strong>{s.industry}</strong> in {s.town}{describeCriteria(parseCriteria(s.criteria)) && <div className="muted sm">{describeCriteria(parseCriteria(s.criteria))}</div>}</td>
               <td className="muted">{s.lastRunAt ? `${s.found} of ${s.scanned} listings had no website · ${s.lastRunAt.toISOString().slice(0, 10)}` : "not run yet"}
                 {s.lastError && <div style={{ color: "var(--warn)" }}>{s.lastError}</div>}</td>
               <td style={{ textAlign: "right" }}>

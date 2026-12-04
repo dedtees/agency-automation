@@ -15,6 +15,7 @@
 // Runs are jobs (RUN_LEAD_SCHEDULE) picked up by the every-minute cron, at
 // `hour` o'clock Eastern time. Each run queues the next one.
 import type { Db } from "../core/db";
+import { LeadCriteriaSchema, type LeadCriteria } from "../intake/leadCriteria";
 import { approveLead, runLeadSearch } from "./leads";
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
@@ -99,7 +100,7 @@ export function describeSchedule(s: { weekday: number; hour: number; everyWeeks:
 
 export type ScheduleInput = {
   industry: string; towns: string | string[]; count?: number; weekday: number; hour?: number;
-  everyWeeks?: number; action?: string; startDate?: string;
+  everyWeeks?: number; action?: string; startDate?: string; criteria?: LeadCriteria;
 };
 
 export async function createSchedule(db: Db, input: ScheduleInput, now = new Date()) {
@@ -115,7 +116,8 @@ export async function createSchedule(db: Db, input: ScheduleInput, now = new Dat
   if (![1, 2, 3, 4].includes(everyWeeks)) throw new Error("Choose how often it runs");
   const action = (SCHEDULE_ACTIONS as readonly string[]).includes(input.action ?? "") ? (input.action as ScheduleAction) : "build";
   const nextRunAt = firstRunAt({ weekday, hour }, now, input.startDate);
-  const s = await db.leadSchedule.create({ data: { industry, towns, count, weekday, hour, everyWeeks, action, nextRunAt } });
+  const criteria = LeadCriteriaSchema.parse(input.criteria ?? {});
+  const s = await db.leadSchedule.create({ data: { industry, towns, count, weekday, hour, everyWeeks, action, nextRunAt, criteria } });
   await queueRun(db, s.id, nextRunAt);
   return s;
 }
@@ -173,7 +175,9 @@ export async function runSchedule(db: Db, id: string, opts: { key?: string; fetc
 
   for (const town of s.towns) {
     let search = await db.leadSearch.findFirst({ where: { scheduleId: s.id, town } });
-    if (!search || search.industry !== s.industry) search = await db.leadSearch.create({ data: { industry: s.industry, town, scheduleId: s.id } });
+    const criteria = (s.criteria ?? {}) as any;
+    if (!search || search.industry !== s.industry) search = await db.leadSearch.create({ data: { industry: s.industry, town, scheduleId: s.id, criteria } });
+    else if (JSON.stringify(search.criteria) !== JSON.stringify(criteria)) search = await db.leadSearch.update({ where: { id: search.id }, data: { criteria } });
     try {
       const r = await runLeadSearch(db, search.id, opts);
       const after = await db.leadSearch.findUniqueOrThrow({ where: { id: search.id } });

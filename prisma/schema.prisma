@@ -286,6 +286,8 @@ model LeadSearch {
   found      Int       @default(0)
   lastError  String?
   createdAt  DateTime  @default(now())
+  /// What a lead must have besides no website (src/intake/leadCriteria.ts).
+  criteria   Json?
   /// Set when a LeadSchedule runs this search for one of its towns.
   scheduleId String?
   schedule   LeadSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
@@ -307,6 +309,8 @@ model LeadSchedule {
   weekday    Int
   hour       Int       @default(9)
   everyWeeks Int       @default(1)
+  /// Copied to the search for each town (src/intake/leadCriteria.ts).
+  criteria   Json?
   /// enum: find (add to the review list) | build (approve the best and build designs) | ready (also approve the designs, ready to send)
   action     String    @default("build")
   active     Boolean   @default(true)

@@ -11,7 +11,8 @@ import { getConfig } from "../core/config";
 import type { Db } from "../core/db";
 import { runImport } from "../intake/importer";
 import { tradeFor } from "../intake/industries";
-import { noSiteLeads, searchPlaces } from "../intake/placesSearch";
+import { parseCriteria, type LeadCriteria } from "../intake/leadCriteria";
+import { findCenter, noSiteLeads, searchPlaces } from "../intake/placesSearch";
 import { logEvent } from "../pipeline/engine";
 import { ClientProfileSchema, type ClientProfile } from "../research/profile";
 import { requestConcepts } from "./concepts";
@@ -20,11 +21,11 @@ type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 export const LEAD_DETAIL_DAYS = 30;
 
-export async function createLeadSearch(db: Db, args: { industry: string; town: string; repeatDays?: number | null }) {
+export async function createLeadSearch(db: Db, args: { industry: string; town: string; repeatDays?: number | null; criteria?: LeadCriteria }) {
   const industry = args.industry.trim(), town = args.town.trim();
   if (!industry || !town) throw new Error("Enter a type of business and a town");
   // The caller runs it right away (runLeadSearch); repeats are queued from there.
-  return db.leadSearch.create({ data: { industry, town, repeatDays: args.repeatDays || null } });
+  return db.leadSearch.create({ data: { industry, town, repeatDays: args.repeatDays || null, criteria: (args.criteria ?? {}) as any } });
 }
 
 /** Runs one saved search (job RUN_LEAD_SEARCH). New listings become NEW leads; leads Eric already decided on are left alone. */
@@ -37,14 +38,19 @@ export async function runLeadSearch(db: Db, searchId: string, opts: { key?: stri
     await db.leadSearch.update({ where: { id: searchId }, data: { lastRunAt: now, lastError: "GOOGLE_PLACES_API_KEY is not set" } });
     return { scanned: 0, found: 0, added: 0 };
   }
-  let listings;
+  const criteria = parseCriteria(search.criteria);
+  let listings, center;
   try {
-    listings = await searchPlaces(`${search.industry} in ${search.town}`, key, { fetch: opts.fetch });
+    // With a radius, search around the town's center instead of "in" the town.
+    center = criteria.radiusMiles ? await findCenter(search.town, key, { fetch: opts.fetch }) : undefined;
+    listings = await searchPlaces(center ? search.industry : `${search.industry} in ${search.town}`, key, {
+      fetch: opts.fetch, minRating: criteria.minRating, within: center && { center, miles: criteria.radiusMiles! },
+    });
   } catch (e: any) {
     await db.leadSearch.update({ where: { id: searchId }, data: { lastRunAt: now, lastError: String(e?.message ?? e).slice(0, 500) } });
     throw e;
   }
-  const leads = noSiteLeads(listings);
+  const leads = noSiteLeads(listings, criteria, center);
   let added = 0;
   for (const l of leads) {
     const details = {
@@ -136,7 +142,7 @@ export function profileFromLead(lead: LeadRow, searchedFor?: string): ClientProf
 
 const socialLabel = (url: string) => {
   const h = (() => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } })();
-  return /facebook|fb\./.test(h) ? "Facebook" : /instagram/.test(h) ? "Instagram" : /yelp/.test(h) ? "Yelp" : /tiktok/.test(h) ? "TikTok" : "Online";
+  return /facebook|fb\./.test(h) ? "Facebook" : /vagaro|booksy|styleseat|glossgenius|schedulicity|fresha|mindbody|setmore|square|acuity|as\.me|calendly|blvd|boulevard|mangomint|zenoti|salonbiz|meevo|phorest|timely|booker|genbook|schedulista|appointy|simplybook|opentable|resy/.test(h) ? "Book online" : /instagram/.test(h) ? "Instagram" : /yelp/.test(h) ? "Yelp" : /tiktok/.test(h) ? "TikTok" : "Online";
 };
 
 /**

@@ -129,10 +129,16 @@ export async function loadCaseStudyAction(slug: string) {
 
 export async function createLeadSearchAction(form: FormData) {
   const { createLeadSearch, runLeadSearch } = await import("@/services/leads");
-  const search = await createLeadSearch(db, {
-    industry: String(form.get("industry") ?? ""), town: String(form.get("town") ?? ""),
-    repeatDays: form.get("repeat") ? 7 : null,
-  });
+  const { criteriaFromForm } = await import("@/intake/leadCriteria");
+  let search;
+  try {
+    search = await createLeadSearch(db, {
+      industry: String(form.get("industry") ?? ""), town: String(form.get("town") ?? ""),
+      repeatDays: form.get("repeat") ? 7 : null, criteria: criteriaFromForm(form),
+    });
+  } catch (e: any) {
+    redirect(`/admin/leads?problem=${encodeURIComponent(String(e?.message ?? e).slice(0, 200))}#quick`);
+  }
   await runLeadSearch(db, search.id).catch(() => undefined); // a failure is saved on the search and shown
   revalidatePath("/admin/leads");
 }
@@ -167,8 +173,10 @@ export async function rejectLeadAction(leadId: string) {
 
 export async function createScheduleAction(form: FormData) {
   const { createSchedule } = await import("@/services/schedules");
+  const { criteriaFromForm } = await import("@/intake/leadCriteria");
   try {
     await createSchedule(db, {
+      criteria: criteriaFromForm(form),
       industry: String(form.get("industry") ?? ""), towns: String(form.get("towns") ?? ""),
       count: Number(form.get("count") ?? 15), weekday: Number(form.get("weekday") ?? 1), hour: Number(form.get("hour") ?? 9),
       everyWeeks: Number(form.get("everyWeeks") ?? 1), action: String(form.get("action") ?? "build"),
