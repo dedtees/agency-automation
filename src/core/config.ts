@@ -37,7 +37,8 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
 
     providers: {
       concepts: env.CONCEPT_PROVIDER ?? "researched", // researched (writes from Client.profile, else falls back to library) | library
-      templates: env.TEMPLATE_PROVIDER ?? "fake",     // fake | wp-block-theme
+      // The real theme builder in production; the stub only in local dev and tests.
+      templates: env.TEMPLATE_PROVIDER ?? (env.VERCEL ? "wp-block-theme" : "fake"), // fake | wp-block-theme
       email: env.EMAIL_PROVIDER ?? "console",         // console | outlook | resend
       payments: env.PAYMENT_PROVIDER ?? "fake",       // fake | stripe
       hosting: env.HOSTING_PROVIDER ?? "fake",        // fake | wp-engine | kinsta | vps-wpcli ...

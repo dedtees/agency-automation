@@ -17,8 +17,11 @@ export default {
   serverExternalPackages: ["@prisma/client", "exceljs"],
   // Files read at runtime with fs: bundled case studies and committed theme screenshots.
   outputFileTracingIncludes: {
-    "/admin/**": ["./case-studies/*/client.json", "./case-studies/*/profile.json", "./case-studies/*/snapshot/**"],
+    "/admin/**": ["./case-studies/*/client.json", "./case-studies/*/profile.json", "./case-studies/*/snapshot/**", "./case-studies/*/site/**", "./src/sites/lawFirm/fonts/**"],
     "/p/**": ["./previews/**", "./engine-assets/**"],
     "/admin/site/**": ["./previews/**", "./engine-assets/**"],
+    // Building and re-building purchased WordPress themes (full researched sites read their pages, photos and fonts).
+    "/downloads": ["./case-studies/*/site/**", "./src/sites/lawFirm/fonts/**"],
+    "/api/cron/jobs": ["./case-studies/*/site/**", "./src/sites/lawFirm/fonts/**"],
   },
 };
