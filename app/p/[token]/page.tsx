@@ -45,8 +45,9 @@ export default async function Portal({ params, searchParams }: { params: Promise
   }
   const fb = (conceptId: string, sectionId: string | null) => client.feedback.find((f) => f.conceptId === conceptId && f.sectionId === sectionId && !f.target);
   const paidOrder = client.orders.find((o) => o.status !== "PENDING" && o.status !== "CANCELED");
-  const fav = client.concepts.find((c) => c.id === client.favoriteConceptId);
   const n = client.concepts.length;
+  // With a single design there's nothing to pick between: it is the one they'd buy.
+  const fav = client.concepts.find((c) => c.id === client.favoriteConceptId) ?? (n === 1 ? client.concepts[0] : undefined);
   const first = client.contactName?.split(/\s+/)[0];
   const site = (id: string) => `/p/${token}/site/${id}/`;
 
@@ -59,7 +60,7 @@ export default async function Portal({ params, searchParams }: { params: Promise
       <header className="bar"><div className="wrap">
         <div className="brand"><Logo name={cfg.agencyName} src={cfg.agencyLogo} /><span>for {client.businessName}</span></div>
         <nav aria-label="Concepts">
-          {client.concepts.map((c, i) => <a key={c.id} href={`#c-${c.id}`} className={c.id === client.favoriteConceptId ? "fav" : ""}>{c.id === client.favoriteConceptId ? "★ " : `${i + 1}. `}{c.name}</a>)}
+          {client.concepts.map((c, i) => <a key={c.id} href={`#c-${c.id}`} className={c.id === client.favoriteConceptId ? "fav" : ""}>{c.id === client.favoriteConceptId && n > 1 ? "★ " : n > 1 ? `${i + 1}. ` : ""}{c.name}</a>)}
           {!paidOrder && <a href="#buy">Your options</a>}
         </nav>
         {!paidOrder && <span className="open">Private preview · open until {day(client.access.expiresAt)}</span>}
@@ -73,16 +74,16 @@ export default async function Portal({ params, searchParams }: { params: Promise
           <span className="eyebrow">Prepared for {client.businessName}</span>
           <h1>{n > 1 ? `${WORDS[n - 2] ?? n} directions` : "A new direction"} for your <em>new website</em></h1>
           <p className="lead">
-            {first ? `${first}, we` : "We"} designed {n > 1 ? `${(WORDS[n - 2] ?? String(n)).toLowerCase()} different looks` : "a new look"} for {client.businessName}, each built with your own details.
-            Look through them, tell us what works, and pick the one that feels like you.
+            {first ? `${first}, we` : "We"} designed {n > 1 ? `${(WORDS[n - 2] ?? String(n)).toLowerCase()} different looks` : "a new look"} for {client.businessName}, {n > 1 ? "each " : ""}built with your own details.
+            {n > 1 ? " Look through them, tell us what works, and pick the one that feels like you." : " Look around, tell us what works and what you'd change, and choose how far you'd like us to take it."}
           </p>
           {paid && <p className="lead" style={{ color: "#9fd3b0", marginTop: 16 }}>Thank you! Your payment is being confirmed, and we&apos;ll email you shortly.</p>}
           <div className="steps">
-            <div className="step"><b>01</b><strong>Explore</strong><span>Open each design and click around, on your laptop or your phone.</span></div>
+            <div className="step"><b>01</b><strong>Explore</strong><span>{n > 1 ? "Open each design" : "Open the design"} and click around, on your laptop or your phone.</span></div>
             <div className="step"><b>02</b><strong>Tell us what works</strong><span>Mark each section ✓ looks good or ✎ needs changes, right on the site.</span></div>
-            <div className="step"><b>03</b><strong>Choose</strong><span>Pick your favorite and decide how far you&apos;d like us to take it.</span></div>
+            <div className="step"><b>03</b><strong>Choose</strong><span>{n > 1 ? "Pick your favorite and decide" : "Decide"} how far you&apos;d like us to take it.</span></div>
           </div>
-          <p className="note">This private preview is open until {day(client.access.expiresAt)}. The designs are {cfg.agencyName}&apos;s work, shared with you to choose from; the website is yours once you buy.</p>
+          <p className="note">This private preview is open until {day(client.access.expiresAt)}. {n > 1 ? "The designs are" : "The design is"} {cfg.agencyName}&apos;s work, shared with you {n > 1 ? "to choose from" : "to review"}; the website is yours once you buy.</p>
         </div></section>
       )}
 
@@ -100,14 +101,14 @@ export default async function Portal({ params, searchParams }: { params: Promise
           <section key={c.id} id={`c-${c.id}`} className="concept"><div className="wrap">
             <div className="concept-head">
               <div>
-                <span className="eyebrow">Option {String(i + 1).padStart(2, "0")}</span>
+                <span className="eyebrow">{n > 1 ? `Option ${String(i + 1).padStart(2, "0")}` : "Your design"}</span>
                 <h2>{c.name}</h2>
                 {c.styleDirection && <p>{c.styleDirection}</p>}
                 {swatches.length > 0 && <div className="swatches" aria-label="Colors">{swatches.slice(0, 5).map((s) => <i key={s} style={{ background: s }} />)}</div>}
               </div>
               <div className="actions">
                 {href && <a className="btn" href={href} target="_blank" rel="noopener">Explore the full site ↗</a>}
-                {!paidOrder && (client.favoriteConceptId === c.id
+                {!paidOrder && n > 1 && (client.favoriteConceptId === c.id
                   ? <span className="chosen">★ Your favorite</span>
                   : <form action={favoriteAction.bind(null, token, c.id)}><button className="btn dark">Make this my favorite</button></form>)}
               </div>
@@ -160,8 +161,10 @@ export default async function Portal({ params, searchParams }: { params: Promise
       })}
 
       {!paidOrder && (() => {
-        const changes = client.feedback.filter((f) => f.conceptId === client.favoriteConceptId && f.verdict === "CHANGES").length;
-        const recommended: OfferKind = audienceOf(client) === "has-website" ? "CUSTOM_BUILD" : "HOSTED_SITE";
+        const changes = client.feedback.filter((f) => f.conceptId === fav?.id && f.verdict === "CHANGES").length;
+        const hasSite = audienceOf(client) === "has-website";
+        // Without the hosted offer, the custom build (which includes domain, hosting and launch) is the done-for-you choice.
+        const recommended: OfferKind = hasSite || !cfg.hostedSiteOffer ? "CUSTOM_BUILD" : "HOSTED_SITE";
         const tiers: { offer: OfferKind; title: string; blurb: string; includes: string[]; cta: string }[] = [
           { offer: "TEMPLATE_DOWNLOAD", title: "The WordPress theme", blurb: "The design as a ready-to-install WordPress theme. You host and run it yourself.",
             includes: [`The ${fav?.name ?? "design"} theme, installable in minutes`, "Your details already filled in", "Works with any WordPress host"],
@@ -170,16 +173,17 @@ export default async function Portal({ params, searchParams }: { params: Promise
             includes: ["Domain registered or connected", "Fast WordPress hosting with SSL", "The site set up with your details", "Live in about a week"],
             cta: "Launch my site" },
           { offer: "CUSTOM_BUILD", title: "Custom build", blurb: "We take this design all the way: polished, complete and built around your business.",
-            includes: [changes ? `Every change you asked for (${changes} so far)` : "Every change you ask for", "Extra pages: services, about, contact, gallery", "Copy written and photos sourced with you", ...(recommended === "CUSTOM_BUILD" ? ["Your old site's content moved over"] : []), "Domain, hosting and launch included"],
+            includes: [changes ? `Every change you asked for (${changes} so far)` : "Every change you ask for", "Extra pages: services, about, contact, gallery", "Copy written and photos sourced with you", ...(hasSite ? ["Your old site's content moved over"] : []), "Domain, hosting and launch included"],
             cta: "Start my custom build" },
-        ];
+        ].filter((t) => t.offer !== "HOSTED_SITE" || cfg.hostedSiteOffer) as { offer: OfferKind; title: string; blurb: string; includes: string[]; cta: string }[];
         return (
           <section className="buy" id="buy"><div className="wrap">
             <span className="eyebrow">Your options</span>
             <h2>{fav ? <>Make <em style={{ color: "var(--gold-2)" }}>{fav.name}</em> yours.</> : "When you've found the one."}</h2>
             <p className="lead">{fav
               ? "Pick how far you'd like us to take it. Secure checkout by card, and hosted plans can be canceled anytime."
-              : "Mark your favorite design above, then choose how far you'd like us to take it. Here's what each option includes."}</p>
+              : "Mark your favorite design above, then choose how far you'd like us to take it. Here's what each option includes."}
+              {" "}By buying, you agree to our <a href="/terms" target="_blank" style={{ color: "inherit" }}>terms and refund policy</a>.</p>
             <div className="tiers">
               {tiers.map((t) => {
                 const p = cfg.pricing[t.offer];
@@ -224,7 +228,7 @@ export default async function Portal({ params, searchParams }: { params: Promise
 
       <footer><div className="wrap">
         <span className="by">Designed by <Logo name={cfg.agencyName} src={cfg.agencyLogo} /></span>
-        <span>Questions? Just reply to the email we sent you.</span>
+        <span>Questions? Just reply to the email we sent you. · <a href="/terms">Terms and refunds</a> · <a href="/privacy">Privacy</a></span>
       </div></footer>
     </main>
   );

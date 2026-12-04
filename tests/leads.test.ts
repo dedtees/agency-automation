@@ -120,7 +120,7 @@ describe("lead searches", () => {
 describe("approving a lead", () => {
   beforeEach(resetDb);
 
-  it("makes a client with a profile drafted from the listing and builds three options for review", async () => {
+  it("makes a client with a profile drafted from the listing and builds one design direction for review", async () => {
     const s = await createLeadSearch(db, { industry: "plumber", town: "Somerville, NJ" });
     await runLeadSearch(db, s.id, { key: "k", fetch: places() });
     const lead = await db.lead.findUniqueOrThrow({ where: { placeId: "busy" } });
@@ -138,7 +138,7 @@ describe("approving a lead", () => {
 
     await runDueJobs(db);
     const concepts = await db.concept.findMany({ where: { clientId: client.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], include: { sections: { orderBy: { position: "asc" } }, client: true } });
-    expect(concepts.map((c) => c.name).sort()).toEqual(["Civic", "Gallery", "Main Street"]);
+    expect(concepts.map((c) => c.name)).toEqual(["Civic"]); // LEAD_CONCEPTS_PER_CLIENT, default 1
     expect((await db.client.findUniqueOrThrow({ where: { id: client.id } })).stage).toBe("CONCEPTS_IN_REVIEW");
     for (const c of concepts) {
       // Plain business wording, and no empty sections to review.

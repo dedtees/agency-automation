@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { sentLog } from "../src/integrations/email/console";
 import { runDueJobs } from "../src/jobs/queue";
 import { approveConcepts, requestConcepts } from "../src/services/concepts";
-import { draftDueFollowUps, unsubscribe, unsubscribeUrl, verifyUnsubscribe } from "../src/services/campaigns";
+import { draftDueFollowUps, unsubscribe, unsubscribeUrl, verifyUnsubscribe, writeFollowUp } from "../src/services/campaigns";
 import { approveMessage, draftPortalInvite } from "../src/services/outreach";
 import { loadPortal } from "../src/services/portal";
 import { db, resetDb } from "./helpers";
@@ -51,7 +51,13 @@ describe("the invite", () => {
     ] } as any } });
     await db.concept.create({ data: { clientId: c.id, name: "Civic", templateKey: "law-civic", status: "APPROVED" } });
     const m = (await draftPortalInvite(db, c.id))!;
-    expect(m.subject).toBe("Rivera & Cole: three ideas for a new website");
+    // One approved design: the email talks about one.
+    expect(m.subject).toBe("Rivera & Cole: an idea for a new website");
+    expect(m.body).toContain("designed a new direction for it");
+    for (const name of ["Gallery", "Main Street"]) await db.concept.create({ data: { clientId: c.id, name, templateKey: "law-civic", status: "APPROVED" } });
+    const three = (await draftPortalInvite(db, c.id))!;
+    expect(three.subject).toBe("Rivera & Cole: three ideas for a new website");
+    expect(three.body).toContain("designed three new directions for it");
     expect(m.body).toContain("  • Theme ships its own jQuery 1.12.4\n  • No meta description on the homepage");
     expect(m.body).not.toContain("HSTS");
   });
@@ -72,7 +78,7 @@ describe("CAN-SPAM", () => {
     expect(sentLog).toHaveLength(1);
     const sent = sentLog[0];
     expect(sent.text).toContain("100 Main Street, Somerville, NJ 08876");
-    expect(sent.text).toContain("because we designed website options for Bergen Plumbing Co");
+    expect(sent.text).toContain("because we designed a website for Bergen Plumbing Co");
     expect(sent.text).toContain(`Unsubscribe here: ${unsubscribeUrl(c.id)}`);
     expect(sent.headers).toEqual({ "List-Unsubscribe": `<${unsubscribeUrl(c.id)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
     // The stored draft is what Eric wrote; the footer is only added on the way out.
@@ -142,5 +148,19 @@ describe("follow-ups", () => {
     const gone = await invited(4);
     await unsubscribe(db, gone.id);
     expect(await draftDueFollowUps(db)).toBe(0);
+  });
+});
+
+describe("follow-ups with one design", () => {
+  it("talk about the design, not three", () => {
+    const c = { id: "x", businessName: "Bella Hair", contactName: "Rosa Diaz" } as any;
+    const link = { url: "https://app.test/p/t", expiresAt: new Date("2026-12-20T12:00:00Z") };
+    const two = writeFollowUp(c, 2, link, 1);
+    expect(two.body).toContain("The website design we made for Bella Hair is here:");
+    expect(two.body).toContain("look through it.");
+    const last = writeFollowUp(c, 3, link, 1);
+    expect(last.subject).toBe("Your Bella Hair design is open until December 20");
+    expect(last.body).toContain("then we archive it:");
+    expect(writeFollowUp(c, 2, link, 3).body).toContain("The three designs we made");
   });
 });

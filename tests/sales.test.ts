@@ -8,8 +8,9 @@ import { approveMessage } from "../src/services/outreach";
 import { chooseFavorite, loadPortal, submitFeedback } from "../src/services/portal";
 import { db, resetDb } from "./helpers";
 
-beforeEach(async () => { await resetDb(); sentLog.length = 0; });
-afterEach(() => vi.unstubAllGlobals());
+// These cover the done-for-you launch too, which is switched off for launch (HOSTED_SITE_OFFER).
+beforeEach(async () => { await resetDb(); sentLog.length = 0; vi.stubEnv("HOSTED_SITE_OFFER", "true"); });
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 const tokenFrom = (body: string) => body.match(/\/p\/([\w-]+)/)![1];
 
@@ -114,5 +115,15 @@ describe("buying", () => {
     expect((await db.client.findUniqueOrThrow({ where: { id: client.id } })).stage).toBe("DELIVERED");
     expect(sentLog.at(-1)!.subject).toBe("Your new website is live");
     await expect(launchOrder(db, o.id)).rejects.toThrow();
+  });
+});
+
+describe("the done-for-you launch is hidden for launch", () => {
+  it("can't be bought unless HOSTED_SITE_OFFER is on", async () => {
+    vi.stubEnv("HOSTED_SITE_OFFER", "");
+    const { token } = await readyToBuy();
+    await expect(startCheckout(db, token, "HOSTED_SITE")).rejects.toThrow(/isn't offered/);
+    expect(await db.order.count()).toBe(0);
+    await expect(startCheckout(db, token, "CUSTOM_BUILD")).resolves.toMatchObject({ checkoutId: expect.any(String) });
   });
 });

@@ -93,10 +93,18 @@ export function quote(offer: OfferKind, addons: string[] = []) {
 }
 
 export async function startCheckout(db: Db, token: string, offer: OfferKind, addons: string[] = []) {
+  if (offer === "HOSTED_SITE" && !getConfig().hostedSiteOffer) throw new Error("The done-for-you launch isn't offered right now");
   const { clientId } = await resolvePortal(db, token);
-  const client = await db.client.findUniqueOrThrow({ where: { id: clientId } });
-  if (!client.favoriteConceptId) throw new Error("Pick a favorite concept first");
-  const concept = await db.concept.findUniqueOrThrow({ where: { id: client.favoriteConceptId } });
+  let client = await db.client.findUniqueOrThrow({ where: { id: clientId } });
+  if (!client.favoriteConceptId) {
+    // With a single design there's nothing to choose between: buying it makes it the favorite.
+    const shown = await db.concept.findMany({ where: { clientId, status: "APPROVED" }, select: { id: true } });
+    if (shown.length !== 1) throw new Error("Pick a favorite concept first");
+    const { chooseFavorite } = await import("./portal");
+    await chooseFavorite(db, token, shown[0].id);
+    client = await db.client.findUniqueOrThrow({ where: { id: clientId } });
+  }
+  const concept = await db.concept.findUniqueOrThrow({ where: { id: client.favoriteConceptId! } });
   const cfg = getConfig();
   const q = quote(offer, addons);
   const pay = providers.payments();
@@ -118,6 +126,7 @@ export async function startCheckout(db: Db, token: string, offer: OfferKind, add
 
 /** Applies a normalized payment event. Safe to call twice for the same event. */
 export async function handlePaymentEvent(db: Db, evt: PaymentEvent) {
+  if (evt.type === "payment.refunded") return handleRefund(db, evt);
   if (evt.type !== "checkout.completed") {
     if (evt.type === "subscription.canceled") {
       const order = await db.order.findFirst({ where: { subscriptionId: evt.subscriptionId }, include: { deployment: true } });
@@ -131,6 +140,26 @@ export async function handlePaymentEvent(db: Db, evt: PaymentEvent) {
   await db.order.update({ where: { id: order.id }, data: { status: "PAID", paidAt: new Date(), subscriptionId: evt.subscriptionId } });
   await transition(db, order.clientId, "PAYMENT_CONFIRMED", { data: { orderId: order.id } });
   await db.job.create({ data: { type: "FULFILL_ORDER", payload: { orderId: order.id } } });
+}
+
+/**
+ * A refund from the payment provider. A full refund marks the order REFUNDED,
+ * stops any delivery still queued, turns off the download link, and suspends a
+ * hosted site. A partial refund is only recorded, for Eric to see.
+ */
+async function handleRefund(db: Db, evt: Extract<PaymentEvent, { type: "payment.refunded" }>) {
+  const order = await db.order.findFirst({
+    where: evt.checkoutId ? { checkoutId: evt.checkoutId } : { subscriptionId: evt.subscriptionId },
+    include: { deployment: true },
+  });
+  if (!order) throw new Error(`No order for refund (${evt.checkoutId ?? evt.subscriptionId})`);
+  await logEvent(db, order.clientId, evt.full ? "ORDER_REFUNDED" : "ORDER_PARTLY_REFUNDED", { orderId: order.id, amountCents: evt.amountCents }, "payments");
+  if (!evt.full || order.status === "REFUNDED") return;
+  await db.order.update({ where: { id: order.id }, data: { status: "REFUNDED" } });
+  const queued = await db.job.findMany({ where: { type: "FULFILL_ORDER", status: "QUEUED" } });
+  for (const j of queued) if ((j.payload as any)?.orderId === order.id) await db.job.update({ where: { id: j.id }, data: { status: "DONE", lastError: "Order refunded" } });
+  await db.templateDelivery.updateMany({ where: { orderId: order.id }, data: { expiresAt: new Date() } });
+  if (order.deployment && order.deployment.status !== "SUSPENDED") await db.job.create({ data: { type: "SUSPEND_SITE", payload: { orderId: order.id } } });
 }
 
 export async function fulfillOrder(db: Db, orderId: string) {
