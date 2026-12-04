@@ -72,6 +72,30 @@ describe("a link texted before any invite email", () => {
     expect((await db.client.findUniqueOrThrow({ where: { id: c.id } })).stage).toBe("CHECKOUT_STARTED");
   });
 
+  it("with a single design there's no favorite to pick: buying it makes it the favorite", async () => {
+    const c = await newClient();
+    await requestConcepts(db, c.id, "owner", undefined, { count: 1 });
+    await runDueJobs(db);
+    await approveConcepts(db, c.id);
+    const { token } = await createPortalLink(db, c.id);
+    const portal = await loadPortal(db, token);
+    expect(portal.concepts).toHaveLength(1);
+    const s = await startCheckout(db, token, "TEMPLATE_DOWNLOAD");
+    const after = await db.client.findUniqueOrThrow({ where: { id: c.id } });
+    expect(after).toMatchObject({ favoriteConceptId: portal.concepts[0].id, stage: "CHECKOUT_STARTED" });
+    await handlePaymentEvent(db, { type: "checkout.completed", checkoutId: s.checkoutId });
+    expect((await db.client.findUniqueOrThrow({ where: { id: c.id } })).stage).toBe("PAID");
+  });
+
+  it("with several designs, checkout still needs a favorite first", async () => {
+    const c = await newClient();
+    await requestConcepts(db, c.id);
+    await runDueJobs(db);
+    await approveConcepts(db, c.id);
+    const { token } = await createPortalLink(db, c.id);
+    await expect(startCheckout(db, token, "TEMPLATE_DOWNLOAD")).rejects.toThrow(/favorite/);
+  });
+
   it("still sends the invite email later without breaking the stage", async () => {
     expect(nextStage("REVIEWING", "INVITE_SENT")).toBeNull(); // applied with allowNoop, so it's a no-op
     expect(nextStage("ON_HOLD", "PAYMENT_CONFIRMED")).toBe("PAID"); // money taken is always recorded

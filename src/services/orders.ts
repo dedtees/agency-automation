@@ -94,9 +94,16 @@ export function quote(offer: OfferKind, addons: string[] = []) {
 
 export async function startCheckout(db: Db, token: string, offer: OfferKind, addons: string[] = []) {
   const { clientId } = await resolvePortal(db, token);
-  const client = await db.client.findUniqueOrThrow({ where: { id: clientId } });
-  if (!client.favoriteConceptId) throw new Error("Pick a favorite concept first");
-  const concept = await db.concept.findUniqueOrThrow({ where: { id: client.favoriteConceptId } });
+  let client = await db.client.findUniqueOrThrow({ where: { id: clientId } });
+  if (!client.favoriteConceptId) {
+    // With a single design there's nothing to choose between: buying it makes it the favorite.
+    const shown = await db.concept.findMany({ where: { clientId, status: "APPROVED" }, select: { id: true } });
+    if (shown.length !== 1) throw new Error("Pick a favorite concept first");
+    const { chooseFavorite } = await import("./portal");
+    await chooseFavorite(db, token, shown[0].id);
+    client = await db.client.findUniqueOrThrow({ where: { id: clientId } });
+  }
+  const concept = await db.concept.findUniqueOrThrow({ where: { id: client.favoriteConceptId! } });
   const cfg = getConfig();
   const q = quote(offer, addons);
   const pay = providers.payments();

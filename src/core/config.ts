@@ -24,6 +24,8 @@ export function getConfig(env: NodeJS.ProcessEnv = process.env) {
     /** Eric must approve generated concepts before a client can see them. */
     conceptsRequireApproval: bool(env.CONCEPTS_REQUIRE_APPROVAL, true),
     conceptsPerClient: int(env.CONCEPTS_PER_CLIENT, 3),
+    /** Leads found on Google (approved by hand or by a schedule) get one design direction. */
+    leadConceptsPerClient: int(env.LEAD_CONCEPTS_PER_CLIENT, 1),
     /** How long a client's private preview link stays open. Short enough to create urgency and limit sharing. */
     portalLinkDays: int(env.PORTAL_LINK_DAYS, 21),
 
