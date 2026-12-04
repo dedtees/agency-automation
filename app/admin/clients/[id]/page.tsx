@@ -11,7 +11,7 @@ import type { AddonKind, OfferKind } from "@/core/types";
 import { ADDON_NAMES, OFFER_NAMES } from "@/services/orders";
 import { watermarkCode } from "@/services/protect";
 import { StagePill, needsOwner, nextStep, stageLabel } from "../../stages";
-import { launchOrderAction, extendLinksAction, revokeLinksAction, approveConceptsAction, draftInviteAction, shareLinkAction, holdClientAction, requestConceptsAction, researchSiteAction, setWebsiteAction, uploadSitePagesAction, viewAsClientAction } from "../../actions";
+import { finishTweaksAction, launchOrderAction, extendLinksAction, revokeLinksAction, approveConceptsAction, draftInviteAction, shareLinkAction, holdClientAction, requestConceptsAction, researchSiteAction, setWebsiteAction, uploadSitePagesAction, viewAsClientAction } from "../../actions";
 
 // Saving the website audits it during the request.
 export const maxDuration = 60;
@@ -126,6 +126,12 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                   <span>{OFFER_NAMES[o.offer as OfferKind] ?? o.offer}{o.addons.length ? ` + ${o.addons.map((a) => ADDON_NAMES[a as AddonKind] ?? a).join(", ")}` : ""} · {o.status} · ${(o.oneTimeCents / 100).toFixed(2)}{o.monthlyCents ? ` + $${(o.monthlyCents / 100).toFixed(2)}/mo` : ""}</span>
                   {o.deployment?.siteUrl && <a href={o.deployment.siteUrl}>{o.deployment.siteUrl}</a>}
                   {o.offer === "CUSTOM_BUILD" && o.status === "FULFILLING" && <form action={launchOrderAction.bind(null, o.id, id)}><button className="primary">Build finished: launch site</button></form>}
+                  {o.offer === "THEME_TWEAKS" && o.status === "FULFILLING" && (
+                    <form action={finishTweaksAction.bind(null, o.id, id)} className="row">
+                      <label>Changed theme (.zip, optional) <input type="file" name="theme" accept=".zip,application/zip" /></label>
+                      <button className="primary">Tweaks done: send the theme</button>
+                    </form>
+                  )}
                 </div>
               ))}
             </div>

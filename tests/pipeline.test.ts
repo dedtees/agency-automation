@@ -68,7 +68,7 @@ describe("a link texted before any invite email", () => {
     const portal = await loadPortal(db, token, { preview: true });
     expect((await db.client.findUniqueOrThrow({ where: { id: c.id } })).stage).toBe("READY_TO_INVITE");
     await chooseFavorite(db, token, portal.concepts[1].id);
-    await startCheckout(db, token, "CUSTOM_BUILD");
+    await startCheckout(db, token, "THEME_TWEAKS");
     expect((await db.client.findUniqueOrThrow({ where: { id: c.id } })).stage).toBe("CHECKOUT_STARTED");
   });
 
@@ -125,7 +125,7 @@ describe("full flow with fake providers", () => {
     expect(after.stage).toBe("DELIVERED");
     expect(after.orders[0].status).toBe("FULFILLED");
     expect(after.orders[0].delivery?.downloadUrl).toBeTruthy();
-    expect(sentLog.at(-1)!.subject).toMatch(/WordPress template/);
+    expect(sentLog.at(-1)!.subject).toMatch(/^Your new WordPress theme for /);
   });
 
   it("hosted site (when offered): provisions a site and records the subscription", async () => {

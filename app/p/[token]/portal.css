@@ -121,6 +121,10 @@
 .pt .tier .btn { justify-content: center; width: 100%; padding: 16px; }
 .pt .tier:not(.rec) .btn { border-color: rgba(255,255,255,.35); color: #fff; }
 .pt .tier.rec .btn { background: var(--ink); color: #fff; }
+.pt .quote-note { display: grid; gap: 8px; font-size: 13px; }
+.pt .quote-note span { opacity: .75; }
+.pt .quote-note textarea { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: inherit; font: 14px/1.45 var(--sans); resize: vertical; }
+.pt .quote-sent { margin: 0; padding: 14px; border-radius: 10px; background: rgba(159,211,176,.15); color: #cfe9d7; font-size: 14px; line-height: 1.5; }
 .pt .trust { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 28px; font-size: 13px; color: #9a9488; }
 .pt .features-wrap { overflow-x: auto; margin-top: 64px; }
 .pt .features { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px; background: transparent; table-layout: auto; }

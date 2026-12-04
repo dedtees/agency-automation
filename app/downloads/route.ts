@@ -2,6 +2,7 @@
 // The link is signed and expires (services/downloads.ts). It also stops working
 // as soon as the order is refunded. On Vercel the built zip may be gone from
 // /tmp, so it is rebuilt from the concept in the database: same theme, same file.
+// A hand-tweaked theme is stored with its delivery and served from there.
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { db } from "@/core/db";
@@ -22,7 +23,8 @@ export async function GET(req: Request) {
     return new Response("This download link is no longer active. Reply to your receipt email if you need help.", { status: 403 });
   }
   const name = basename(path);
-  let data: Buffer | Uint8Array | null = await readFile(path).catch(() => null);
+  // A theme Eric changed by hand (minor tweaks) is kept with the delivery.
+  let data: Buffer | Uint8Array | null = delivery?.packageData && delivery.packageName === name ? delivery.packageData : await readFile(path).catch(() => null);
   if (!data) {
     const concept = await db.concept.findFirst({ where: { packagePath: `packages/${name}` }, include: { sections: { orderBy: { position: "asc" } }, client: true } });
     if (!concept) return new Response("Not found", { status: 404 });

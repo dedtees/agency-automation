@@ -58,6 +58,8 @@ const EVENTS: Record<string, [string, Tone]> = {
   FULFILLMENT_COMPLETE: ["delivered", "money"],
   ORDER_FULFILLED: ["order fulfilled", "money"],
   CUSTOM_BUILD_STARTED: ["custom build started", "money"],
+  TWEAKS_STARTED: ["paid for the theme with minor tweaks: make their changes, then send it", "you"],
+  QUOTE_REQUESTED: ["asked for a quote on major changes", "you"],
   EMAIL_SENT: ["email sent", "plain"],
   FOLLOW_UP_DRAFTED: ["follow-up drafted and waiting in the Outbox", "you"],
   UNSUBSCRIBED: ["unsubscribed from emails", "warn"],
@@ -73,7 +75,7 @@ const EVENTS: Record<string, [string, Tone]> = {
   GOOGLE_PLACES_FAILED: ["Google lookup failed", "warn"],
 };
 
-type EventRow = { type: string; createdAt: Date; clientId: string; client: { businessName: string } };
+type EventRow = { type: string; createdAt: Date; clientId: string; client: { businessName: string }; data?: unknown };
 type FeedbackRow = {
   updatedAt: Date; clientId: string; verdict: string | null; comment: string | null; targetLabel: string | null; rating: number | null;
   client: { businessName: string }; concept: { name: string }; section: { title: string } | null;
@@ -82,7 +84,9 @@ type FeedbackRow = {
 export function eventActivity(e: EventRow): Activity | null {
   if (QUIET.has(e.type)) return null;
   const [text, tone] = EVENTS[e.type] ?? [e.type.replaceAll("_", " ").toLowerCase(), "plain" as Tone];
-  return { at: e.createdAt, clientId: e.clientId, clientName: e.client.businessName, text, tone };
+  const note = (e.data as { note?: unknown } | null | undefined)?.note;
+  const quote = typeof note === "string" && note.trim() ? (note.trim().length > 90 ? `${note.trim().slice(0, 88)}…` : note.trim()) : undefined;
+  return { at: e.createdAt, clientId: e.clientId, clientName: e.client.businessName, text, quote, tone };
 }
 
 export function feedbackActivity(f: FeedbackRow): Activity {

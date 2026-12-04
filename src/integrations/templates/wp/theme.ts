@@ -323,7 +323,7 @@ export function renderTheme(concept: ConceptForBuild, opts: { agencyName?: strin
   const slug = themeSlug(concept);
   const variant = variantOf(concept.templateKey);
   const palette = (concept.palette ?? {}) as Palette;
-  const ctx: Ctx = { slug, name: `${concept.client.businessName} — ${concept.name}`, business: concept.client.businessName, variant, palette };
+  const ctx: Ctx = { slug, name: concept.client.businessName, business: concept.client.businessName, variant, palette };
   const sections = [...concept.sections].sort((a, b) => a.position - b.position);
   const body = sections.filter((s) => s.kind !== "FOOTER");
   const foot = sections.find((s) => s.kind === "FOOTER");
@@ -374,7 +374,7 @@ export function renderTheme(concept: ConceptForBuild, opts: { agencyName?: strin
   files["style.css"] = `/*
 Theme Name: ${ctx.name.replace(/\*\//g, "")}
 Author: ${(opts.agencyName ?? "Agency").replace(/\*\//g, "")}
-Description: ${(concept.styleDirection ?? concept.name).replace(/\*\//g, "")} Block theme generated for ${ctx.business.replace(/\*\//g, "")}.
+Description: ${concept.styleDirection ? concept.styleDirection.replace(/\*\//g, "") + " " : ""}Block theme for ${ctx.business.replace(/\*\//g, "")}.
 Requires at least: ${TARGET.requiresWp}
 Tested up to: ${TARGET.testedWp}
 Requires PHP: ${TARGET.requiresPhp}

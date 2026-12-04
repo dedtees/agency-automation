@@ -19,8 +19,9 @@ export default function Terms() {
       <ul>
         <li><strong>WordPress theme.</strong> A download of the design as a WordPress theme, with your details filled in. You install and host it yourself. If you add installation, we install it on your WordPress site once you send us a login.</li>
         {hosted && <li><strong>Done-for-you launch.</strong> We set up your domain, hosting and website and put it live, usually within about a week. Hosting is billed monthly from your first payment.</li>}
-        <li><strong>Custom build.</strong> We finish the design with your changes, extra pages and content, set up your domain and hosting, and launch it. We agree the details with you before we start.</li>
-        <li><strong>Add-ons</strong> such as Google Business Profile setup, SEO and a care plan are described at checkout.</li>
+        <li><strong>WordPress theme with minor tweaks.</strong> We make a few small changes you ask for (such as colors, wording, photos or the order of sections) and then send you the theme to install. Bigger changes are quoted separately.</li>
+        <li><strong>Major changes.</strong> New features, extra pages or a bigger rework, priced by a written quote that we agree with you before we start.</li>
+        <li><strong>Add-ons</strong> such as installation, Google Business Profile setup and SEO are described at checkout.</li>
       </ul>
 
       <h2>Payment</h2>
@@ -29,7 +30,8 @@ export default function Terms() {
       <h2>Refunds</h2>
       <ul>
         <li><strong>WordPress theme:</strong> if it isn&apos;t right for you, ask within 14 days of purchase for a full refund.</li>
-        <li><strong>{hosted ? "Done-for-you launch and custom builds:" : "Custom builds:"}</strong> a full refund if you cancel before we start work. After that, we refund the part of the work not yet done.</li>
+        <li><strong>Theme with minor tweaks:</strong> a full refund if you cancel before we start the changes. After that, we refund the tweaks part only if we haven&apos;t sent you the theme yet; the theme itself follows the 14-day rule above.</li>
+        <li><strong>{hosted ? "Done-for-you launch and major changes:" : "Major changes:"}</strong> a full refund if you cancel before we start work. After that, we refund the part of the work not yet done.</li>
         <li><strong>Monthly hosting and care plans:</strong> cancel anytime and you won&apos;t be charged again. We don&apos;t refund part months.</li>
       </ul>
       <p>To ask for a refund or cancel, email us at the address below. Refunds go back to the card you paid with.</p>

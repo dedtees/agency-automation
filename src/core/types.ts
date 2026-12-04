@@ -41,10 +41,11 @@ export type MessageStatus = (typeof MESSAGE_STATUSES)[number];
 
 /**
  * TEMPLATE_DOWNLOAD: the WordPress theme, theirs to install.
+ * THEME_TWEAKS: the theme with a few small changes made first (the changes they marked in the portal), then delivered.
  * HOSTED_SITE: done-for-you launch: we set up the domain, hosting and the site, monthly hosting after.
- * CUSTOM_BUILD: we finish it properly (every change they asked for, extra pages, copy, photos, moving their old site), then launch and host it.
+ * CUSTOM_BUILD: major changes (new features, extra pages). Priced by quote: clients ask from the portal, there's no checkout for it.
  */
-export const OFFER_KINDS = ["TEMPLATE_DOWNLOAD", "HOSTED_SITE", "CUSTOM_BUILD"] as const;
+export const OFFER_KINDS = ["TEMPLATE_DOWNLOAD", "THEME_TWEAKS", "HOSTED_SITE", "CUSTOM_BUILD"] as const;
 export type OfferKind = (typeof OFFER_KINDS)[number];
 
 /**
