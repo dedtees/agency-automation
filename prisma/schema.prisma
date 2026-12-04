@@ -286,8 +286,43 @@ model LeadSearch {
   found      Int       @default(0)
   lastError  String?
   createdAt  DateTime  @default(now())
+  /// What a lead must have besides no website (src/intake/leadCriteria.ts).
+  criteria   Json?
+  /// Set when a LeadSchedule runs this search for one of its towns.
+  scheduleId String?
+  schedule   LeadSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
 
   leads Lead[]
+}
+
+/// A standing order on the Leads page: "every other Monday, find 15 hair salons
+/// with no website in these towns and build designs for the best ones."
+/// Runs at `hour` o'clock Eastern time on `weekday`, every `everyWeeks` weeks.
+/// Nothing is ever sent from a schedule: invites wait in the Outbox.
+model LeadSchedule {
+  id         String    @id @default(cuid())
+  industry   String
+  /// Searched in order until `count` leads are found.
+  towns      String[]
+  count      Int       @default(15)
+  /// 0 = Sunday ... 6 = Saturday
+  weekday    Int
+  hour       Int       @default(9)
+  everyWeeks Int       @default(1)
+  /// Copied to the search for each town (src/intake/leadCriteria.ts).
+  criteria   Json?
+  /// enum: find (add to the review list) | build (approve the best and build designs) | ready (also approve the designs, ready to send)
+  action     String    @default("build")
+  active     Boolean   @default(true)
+  nextRunAt  DateTime?
+  lastRunAt  DateTime?
+  /// What the last run did (see services/schedules.ts RunSummary).
+  lastResult Json?
+  lastError  String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  searches LeadSearch[]
 }
 
 /// A business found by a LeadSearch that has no website (or only a social page).

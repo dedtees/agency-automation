@@ -23,7 +23,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const [outbox, leads, jobs] = await Promise.all([
     db.outboundMessage.count({ where: { status: "PENDING_APPROVAL" } }),
     db.lead.count({ where: { status: "NEW" } }),
-    db.job.count({ where: { status: "QUEUED" } }),
+    db.job.count({ where: { status: "QUEUED", runAt: { lte: new Date() } } }),
   ]);
   const badge = (n: number) => (n ? <span className="badge">{n}</span> : null);
   return (

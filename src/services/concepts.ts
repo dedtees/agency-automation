@@ -5,7 +5,8 @@ import { logEvent, transition } from "../pipeline/engine";
 import type { SiteVoice } from "../research/voice";
 
 /** Generate concepts for a client (run by the worker via the GENERATE_CONCEPTS job). */
-export async function generateConcepts(db: Db, clientId: string, generator?: string) {
+/** `approve`: a lead schedule set to "ready" approves the designs itself, so the invite is drafted straight away. */
+export async function generateConcepts(db: Db, clientId: string, generator?: string, opts: { approve?: boolean } = {}) {
   const client = await db.client.findUniqueOrThrow({ where: { id: clientId } });
   const gen = providers.concepts(generator);
   const builder = providers.templates();
@@ -34,6 +35,7 @@ export async function generateConcepts(db: Db, clientId: string, generator?: str
   await transition(db, clientId, "CONCEPTS_GENERATED", { data: { count: drafts.length, generator: gen.id } });
 
   if (!getConfig().conceptsRequireApproval) await approveConcepts(db, clientId, "auto");
+  else if (opts.approve) await approveConcepts(db, clientId, "schedule");
 }
 
 /** Eric approves the concepts to show (or all drafts if none given). Drafts the invite email. */
@@ -48,8 +50,8 @@ export async function approveConcepts(db: Db, clientId: string, actor = "owner",
 }
 
 /** `generator` overrides CONCEPT_PROVIDER for this one request (case studies always use "researched"). */
-export async function requestConcepts(db: Db, clientId: string, actor = "owner", generator?: string) {
+export async function requestConcepts(db: Db, clientId: string, actor = "owner", generator?: string, opts: { approve?: boolean } = {}) {
   await transition(db, clientId, "REQUEST_CONCEPTS", { actor });
-  await db.job.create({ data: { type: "GENERATE_CONCEPTS", payload: generator ? { clientId, generator } : { clientId } } });
+  await db.job.create({ data: { type: "GENERATE_CONCEPTS", payload: { clientId, ...(generator ? { generator } : {}), ...(opts.approve ? { approve: true } : {}) } } });
   await logEvent(db, clientId, "JOB_QUEUED", { type: "GENERATE_CONCEPTS" });
 }
