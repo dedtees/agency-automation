@@ -1,8 +1,7 @@
 // Stripe Checkout via the REST API (no SDK dependency until we commit to Stripe).
 // One-time purchases (the template, + install) -> mode=payment. Hosted offers -> mode=subscription
 // with the monthly hosting (and care plan) plus the one-time setup on the first invoice.
-// TODO before go-live: verify webhook signatures (Stripe-Signature, HMAC-SHA256 with
-// STRIPE_WEBHOOK_SECRET), use Stripe Price IDs instead of inline price_data if preferred.
+// Webhooks are verified with the Stripe-Signature header (HMAC-SHA256, STRIPE_WEBHOOK_SECRET).
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getConfig } from "../../core/config";
 import type { PaymentProvider } from "./types";
@@ -64,12 +63,41 @@ export const stripePayments: PaymentProvider = {
       case "customer.subscription.deleted":
         return { type: "subscription.canceled", subscriptionId: o.id };
       case "charge.refunded":
-        return { type: "ignored" }; // TODO map refund -> checkout via payment_intent lookup
+        return refundEvent(o);
       default:
         return { type: "ignored" };
     }
   },
 };
+
+/** Stripe API GET with the secret key. */
+async function stripeGet(path: string) {
+  const key = getConfig().stripe.secretKey;
+  if (!key) throw new Error("STRIPE_SECRET_KEY not set");
+  const res = await fetch(`https://api.stripe.com/v1/${path}`, { headers: { Authorization: `Bearer ${key}` } });
+  if (!res.ok) throw new Error(`Stripe error ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  return res.json();
+}
+
+/**
+ * A refunded charge names its payment intent (one-time purchases) or its invoice
+ * (subscriptions), not the checkout session, so look up which order it was.
+ */
+async function refundEvent(charge: any) {
+  const full = !!charge.refunded || (charge.amount_refunded ?? 0) >= (charge.amount ?? Infinity);
+  const amountCents = charge.amount_refunded ?? 0;
+  if (charge.payment_intent) {
+    const list = await stripeGet(`checkout/sessions?payment_intent=${encodeURIComponent(charge.payment_intent)}&limit=1`);
+    const session = list.data?.[0];
+    if (session) return { type: "payment.refunded" as const, checkoutId: session.id, full, amountCents };
+  }
+  if (charge.invoice) {
+    const invoice = await stripeGet(`invoices/${encodeURIComponent(charge.invoice)}`);
+    const sub = invoice.subscription ?? invoice.parent?.subscription_details?.subscription;
+    if (sub) return { type: "payment.refunded" as const, subscriptionId: typeof sub === "string" ? sub : sub.id, full, amountCents };
+  }
+  return { type: "ignored" as const };
+}
 
 export function verifyStripeSignature(payload: string, header: string, secret: string, toleranceSec = 300) {
   const parts = Object.fromEntries(header.split(",").map((kv) => kv.split("=") as [string, string]));
